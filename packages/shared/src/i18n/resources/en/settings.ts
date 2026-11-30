@@ -7,7 +7,11 @@ export const settings = {
       description: "Choose which details appear in your conversations.",
       expandActivity: {
         title: "Expand thinking and tools",
-        description: "Open each reply's thinking and tool steps without a click.",
+        description: "Open each reply's activity panel without a click.",
+      },
+      expandThinking: {
+        title: "Expand thinking rows",
+        description: "Also open each \"Thought\" row by default, when a reply's panel shows tool steps too.",
       },
       messageStats: {
         title: "Message stats",
@@ -149,7 +153,8 @@ export const settings = {
     },
     chat: {
       messagesDescription: "Display preferences for this device.",
-      expandActivityDetail: "Open each reply's thinking and tool steps without a tap.",
+      expandActivityDetail: "Open each reply's activity panel without a tap.",
+      expandThinkingDetail: "Also open each \"Thought\" row by default, when a reply's panel shows tool steps too.",
       messageStatsDetail: "Token counts and generation speed below responses.",
       contextMeterDetail: "Context-window ring in the chat header.",
       sessionCostDetail: "Recorded cost in the usage details, when pricing is available.",

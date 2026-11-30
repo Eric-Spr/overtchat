@@ -49,6 +49,12 @@ export default function ChatSettings() {
           onChange={(expandActivity) => setChatPreferences({ expandActivity })}
         />
         <Toggle
+          title={t("settings.general.messages.expandThinking.title")}
+          detail={t("settings.mobile.chat.expandThinkingDetail")}
+          value={prefs.expandThinking}
+          onChange={(expandThinking) => setChatPreferences({ expandThinking })}
+        />
+        <Toggle
           title={t("settings.general.messages.messageStats.title")}
           detail={t("settings.mobile.chat.messageStatsDetail")}
           value={prefs.messageStats}

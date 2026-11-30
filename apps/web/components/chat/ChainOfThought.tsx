@@ -73,7 +73,9 @@ import { serverUrl } from "@/lib/api-url";
 import { useLocalStorage } from "@/lib/useLocalStorage";
 import {
   DEFAULT_EXPAND_ACTIVITY,
+  DEFAULT_EXPAND_THINKING,
   EXPAND_ACTIVITY_STORAGE_KEY,
+  EXPAND_THINKING_STORAGE_KEY,
 } from "@/lib/chat/activity-expansion";
 
 type ReasoningPart = { type: "reasoning"; text: string; state?: string };
@@ -138,13 +140,17 @@ export function ChainOfThought({
   active: boolean;
 }) {
   const { t } = useTranslation();
-  const [expandByDefault] = useLocalStorage<boolean>(
+  const [expandActivity] = useLocalStorage<boolean>(
     EXPAND_ACTIVITY_STORAGE_KEY,
     DEFAULT_EXPAND_ACTIVITY,
   );
+  const [expandThinking] = useLocalStorage<boolean>(
+    EXPAND_THINKING_STORAGE_KEY,
+    DEFAULT_EXPAND_THINKING,
+  );
   // A click wins; until then the device preference decides, live.
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const open = toggled ?? expandByDefault;
+  const open = toggled ?? expandActivity;
   const [duration, setDuration] = useState(0);
   const startedAtRef = useRef<number | null>(null);
   const settledRef = useRef(false);
@@ -251,7 +257,7 @@ export function ChainOfThought({
                 part={part}
                 isLast={i === steps.length - 1}
                 collapseThoughts={collapseThoughts}
-                expandByDefault={expandByDefault}
+                expandByDefault={expandThinking}
               />
             ))}
           </div>
