@@ -186,3 +186,42 @@ it("does not subscribe or recover while disabled", async () => {
   expect(mocks.networkListener).toBeUndefined();
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
+
+it("retries once after an unlock races the network and clears the error once it succeeds", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.appState = "background";
+    mocks.fetch.mockRejectedValueOnce(new Error("Network request failed"));
+    await mount();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+
+    await emitApp("active");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(props.clearError).not.toHaveBeenCalled();
+
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(settled).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("gives up silently after the single retry also fails", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.fetch.mockRejectedValue(new Error("Network request failed"));
+    await mount({ recoverOnMount: false });
+    await emitApp("background");
+    await emitApp("active");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+
+    await act(async () => vi.advanceTimersByTime(5_000));
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

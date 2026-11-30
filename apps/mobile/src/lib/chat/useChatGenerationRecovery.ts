@@ -108,9 +108,23 @@ export function useChatGenerationRecovery({
 
   useEffect(() => {
     if (!enabled || suspended) return;
-    const recover = () => {
-      if (AppState.currentState === "active")
-        void generation.reconcile().catch(() => undefined);
+    let disposed = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearRetry = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+    };
+    // Unlocking the device can race the OS still bringing the network back
+    // up, so the first read after a foreground/reconnect event can fail.
+    // Without a retry that leaves the stale error on screen until an
+    // unrelated later event (or remounting the screen) tries again.
+    const recover = (retriesLeft = 1) => {
+      if (AppState.currentState !== "active") return;
+      clearRetry();
+      void generation.reconcile().catch(() => {
+        if (disposed || retriesLeft <= 0) return;
+        retryTimer = setTimeout(() => recover(retriesLeft - 1), 2_000);
+      });
     };
     let foreground = AppState.currentState === "active";
     const appState = AppState.addEventListener("change", (state) => {
@@ -123,7 +137,6 @@ export function useChatGenerationRecovery({
     // Mount and foreground recovery handle the initial/unknown state.
     let online: boolean | undefined;
     let observedNetworkEvent = false;
-    let disposed = false;
     const isOnline = (state: Network.NetworkState) => {
       if (state.isConnected === false || state.isInternetReachable === false)
         return false;
@@ -147,6 +160,7 @@ export function useChatGenerationRecovery({
     if (recoverOnMount) recover();
     return () => {
       disposed = true;
+      clearRetry();
       appState.remove();
       network.remove();
     };
