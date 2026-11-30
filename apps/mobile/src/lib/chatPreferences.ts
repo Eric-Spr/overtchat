@@ -4,8 +4,10 @@ export type ChatPreferences = {
   messageStats: boolean;
   contextMeter: boolean;
   sessionCost: boolean;
-  /** Open each reply's thinking and tool steps without a tap. */
+  /** Open each reply's activity panel without a tap. */
   expandActivity: boolean;
+  /** Also open each "Thought" row by default, when a panel groups thinking with tool steps. */
+  expandThinking: boolean;
 };
 const KEY = "overtchat.chatDisplay";
 const defaults: ChatPreferences = {
@@ -13,6 +15,7 @@ const defaults: ChatPreferences = {
   contextMeter: true,
   sessionCost: true,
   expandActivity: false,
+  expandThinking: false,
 };
 function read(): ChatPreferences {
   try {
@@ -34,6 +37,10 @@ function read(): ChatPreferences {
         typeof saved.expandActivity === "boolean"
           ? saved.expandActivity
           : defaults.expandActivity,
+      expandThinking:
+        typeof saved.expandThinking === "boolean"
+          ? saved.expandThinking
+          : defaults.expandThinking,
     };
   } catch {
     return defaults;
