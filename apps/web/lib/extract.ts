@@ -1,4 +1,5 @@
 import "server-only";
+import zlib from "node:zlib";
 
 export const MAX_BYTES_IMAGE = 20 * 1024 * 1024;
 export const MAX_BYTES_DOC = 15 * 1024 * 1024;
@@ -31,6 +32,8 @@ const DOCX_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const XLSX_TYPE =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const PPTX_TYPE =
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 const IMAGE_TYPES = new Set([
   "image/png",
@@ -81,6 +84,11 @@ export async function extractFile(input: {
   if (mediaType === XLSX_TYPE || mediaType === "application/vnd.ms-excel" || ext === "xlsx" || ext === "xls") {
     const text = await readSpreadsheet(buffer);
     return finalize("spreadsheet", XLSX_TYPE, text, null);
+  }
+
+  if (mediaType === PPTX_TYPE || ext === "pptx") {
+    const text = await readPptx(buffer);
+    return finalize("document", PPTX_TYPE, text, null);
   }
 
   if (mediaType === "text/csv" || ext === "csv") {
@@ -145,28 +153,30 @@ async function readDocx(buffer: Buffer): Promise<string> {
   return text;
 }
 
+const ZIP_EOCD_SIG = 0x06054b50;
+const ZIP_CD_SIG = 0x02014b50;
+const ZIP_LOCAL_SIG = 0x04034b50;
+
+/** Finds the End Of Central Directory record, present once at the end of any ZIP. */
+function findZipEndOfCentralDirectory(buf: Buffer, kind: string): number {
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === ZIP_EOCD_SIG) return i;
+  }
+  throw new ExtractionError(`Not a valid ${kind} archive.`, 422);
+}
+
 // Guards against zip bombs: a 1MB DOCX or XLSX can decompress to 1GB+ and
 // blow the Node heap inside its parser. Scans the ZIP central directory for
 // declared uncompressed sizes without decompressing anything.
 function assertSafeZipSize(buf: Buffer, maxBytes: number, kind: string): void {
-  const EOCD_SIG = 0x06054b50;
-  const CD_SIG = 0x02014b50;
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
-    if (buf.readUInt32LE(i) === EOCD_SIG) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) throw new ExtractionError(`Not a valid ${kind} archive.`, 422);
-
+  const eocd = findZipEndOfCentralDirectory(buf, kind);
   const numEntries = buf.readUInt16LE(eocd + 10);
   const cdOffset = buf.readUInt32LE(eocd + 16);
 
   let pos = cdOffset;
   let total = 0;
   for (let i = 0; i < numEntries; i++) {
-    if (buf.readUInt32LE(pos) !== CD_SIG) {
+    if (buf.readUInt32LE(pos) !== ZIP_CD_SIG) {
       throw new ExtractionError(`Corrupt ${kind} archive.`, 422);
     }
     const uncompressed = buf.readUInt32LE(pos + 24);
@@ -182,6 +192,51 @@ function assertSafeZipSize(buf: Buffer, maxBytes: number, kind: string): void {
     const commentLen = buf.readUInt16LE(pos + 32);
     pos += 46 + nameLen + extraLen + commentLen;
   }
+}
+
+interface ZipCentralEntry {
+  name: string;
+  method: number;
+  compressedSize: number;
+  localHeaderOffset: number;
+}
+
+/** Reads every central-directory entry's name, compression and local header offset. */
+function listZipEntries(buf: Buffer, kind: string): ZipCentralEntry[] {
+  const eocd = findZipEndOfCentralDirectory(buf, kind);
+  const numEntries = buf.readUInt16LE(eocd + 10);
+  let pos = buf.readUInt32LE(eocd + 16);
+  const entries: ZipCentralEntry[] = [];
+  for (let i = 0; i < numEntries; i++) {
+    if (buf.readUInt32LE(pos) !== ZIP_CD_SIG) {
+      throw new ExtractionError(`Corrupt ${kind} archive.`, 422);
+    }
+    const method = buf.readUInt16LE(pos + 10);
+    const compressedSize = buf.readUInt32LE(pos + 20);
+    const nameLen = buf.readUInt16LE(pos + 28);
+    const extraLen = buf.readUInt16LE(pos + 30);
+    const commentLen = buf.readUInt16LE(pos + 32);
+    const localHeaderOffset = buf.readUInt32LE(pos + 42);
+    const name = buf.toString("utf8", pos + 46, pos + 46 + nameLen);
+    entries.push({ name, method, compressedSize, localHeaderOffset });
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+/** Reads one entry's content, inflating it when the archive stored it compressed. */
+function readZipEntry(buf: Buffer, entry: ZipCentralEntry, kind: string): Buffer {
+  const pos = entry.localHeaderOffset;
+  if (buf.readUInt32LE(pos) !== ZIP_LOCAL_SIG) {
+    throw new ExtractionError(`Corrupt ${kind} archive.`, 422);
+  }
+  const nameLen = buf.readUInt16LE(pos + 26);
+  const extraLen = buf.readUInt16LE(pos + 28);
+  const dataStart = pos + 30 + nameLen + extraLen;
+  const data = buf.subarray(dataStart, dataStart + entry.compressedSize);
+  if (entry.method === 0) return Buffer.from(data);
+  if (entry.method === 8) return zlib.inflateRawSync(data);
+  throw new ExtractionError(`Unsupported ${kind} compression method.`, 422);
 }
 
 async function readSpreadsheet(buffer: Buffer): Promise<string> {
@@ -201,6 +256,54 @@ async function readSpreadsheet(buffer: Buffer): Promise<string> {
   const text = parts.join("\n\n").trim();
   if (!text) throw new ExtractionError("Spreadsheet has no readable cells.", 422);
   return text;
+}
+
+const SLIDE_NAME = /^ppt\/slides\/slide(\d+)\.xml$/;
+
+async function readPptx(buffer: Buffer): Promise<string> {
+  assertSafeZipSize(buffer, 100 * 1024 * 1024, "PPTX");
+  const slides = listZipEntries(buffer, "PPTX")
+    .map((entry) => ({ entry, match: SLIDE_NAME.exec(entry.name) }))
+    .filter(
+      (slide): slide is { entry: ZipCentralEntry; match: RegExpExecArray } =>
+        slide.match !== null,
+    )
+    .sort((a, b) => Number(a.match[1]) - Number(b.match[1]));
+  if (slides.length === 0) {
+    throw new ExtractionError("No slides found in PPTX.", 422);
+  }
+  const text = slides
+    .map(({ entry }, index) => {
+      const xml = readZipEntry(buffer, entry, "PPTX").toString("utf8");
+      const body = slideText(xml);
+      return body ? `# Slide ${index + 1}\n${body}` : `# Slide ${index + 1}`;
+    })
+    .join("\n\n")
+    .trim();
+  if (!text) throw new ExtractionError("No text extracted from PPTX.", 422);
+  return text;
+}
+
+/** Joins the runs of each paragraph in a slide's DrawingML text bodies. */
+function slideText(xml: string): string {
+  const paragraphs: string[] = [];
+  for (const paragraph of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)) {
+    const runs = [...paragraph[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map(
+      (run) => decodeXmlEntities(run[1]),
+    );
+    const line = runs.join("");
+    if (line) paragraphs.push(line);
+  }
+  return paragraphs.join("\n");
+}
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 function readUtf8(buffer: Buffer): string {
