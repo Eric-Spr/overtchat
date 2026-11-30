@@ -38,6 +38,68 @@ describe("DeepSeek adapter", () => {
     expect(prepareDeepSeekRequest(nonThinking)).toBe(nonThinking);
   });
 
+  it("fills in reasoning_content on a tool-calling assistant turn that reasoned nothing", () => {
+    expect(
+      prepareDeepSeekRequest({
+        model: "deepseek-v4-flash",
+        thinking: { type: "enabled" },
+        tools: [{ type: "function", function: { name: "web_search" } }],
+        messages: [
+          { role: "user", content: "Search for overtchat." },
+          {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              { id: "call_1", type: "function", function: { name: "web_search", arguments: "{}" } },
+            ],
+          },
+          { role: "tool", tool_call_id: "call_1", content: "no results" },
+        ],
+      }),
+    ).toMatchObject({
+      messages: [
+        { role: "user", content: "Search for overtchat." },
+        expect.objectContaining({ role: "assistant", reasoning_content: "" }),
+        { role: "tool", tool_call_id: "call_1", content: "no results" },
+      ],
+    });
+  });
+
+  it("leaves assistant messages alone when reasoning_content is already set, thinking is off, or there are no tools", () => {
+    const withReasoning = {
+      model: "deepseek-v4-flash",
+      thinking: { type: "enabled" },
+      tools: [{ type: "function", function: { name: "web_search" } }],
+      messages: [
+        {
+          role: "assistant",
+          tool_calls: [{ id: "call_1", type: "function", function: { name: "web_search", arguments: "{}" } }],
+          reasoning_content: "Let me check.",
+        },
+      ],
+    };
+    expect(prepareDeepSeekRequest(withReasoning)).toBe(withReasoning);
+
+    const thinkingOff = {
+      model: "deepseek-v4-flash",
+      thinking: { type: "disabled" },
+      tools: [{ type: "function", function: { name: "web_search" } }],
+      messages: [
+        { role: "assistant", tool_calls: [{ id: "call_1", type: "function", function: { name: "web_search", arguments: "{}" } }] },
+      ],
+    };
+    expect(prepareDeepSeekRequest(thinkingOff)).toMatchObject(thinkingOff);
+
+    const noTools = {
+      model: "deepseek-v4-flash",
+      thinking: { type: "enabled" },
+      messages: [
+        { role: "assistant", tool_calls: [{ id: "call_1", type: "function", function: { name: "web_search", arguments: "{}" } }] },
+      ],
+    };
+    expect(prepareDeepSeekRequest(noTools)).toBe(noTools);
+  });
+
   it("applies explicit effort and toggle selections", () => {
     expect(
       prepareDeepSeekRequest(
