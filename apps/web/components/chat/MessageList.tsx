@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorNotice } from "@/components/ui/error-notice";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -36,7 +36,9 @@ import {
 import { motionClasses } from "@/lib/motion";
 import type { useSpeech } from "@/lib/useSpeech";
 import { ChatFindBar } from "./ChatFindBar";
+import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble } from "./MessageBubble";
+import { ResponseStartContext } from "./ResponseTimer";
 import { QuoteSelectionButton } from "./QuoteSelectionButton";
 import { useChatFind } from "./useChatFind";
 
@@ -114,6 +116,12 @@ export function MessageList({
   const [isAtTop, setIsAtTop] = useState(false);
   const errorOffset = messages.length;
   const count = error ? errorOffset + 1 : errorOffset;
+  // One clock for the whole wait, so its count carries on from the pending
+  // line into the reply's steps instead of restarting at each.
+  const [responseStartedAt, setResponseStartedAt] = useState<number | null>(null);
+  useEffect(() => {
+    setResponseStartedAt(streaming ? Date.now() : null);
+  }, [streaming]);
 
   const getItemKey = useCallback(
     (index: number) => {
@@ -221,6 +229,7 @@ export function MessageList({
   }, [latestMessageId, latestMessageRole, virtualizer]);
 
   return (
+    <ResponseStartContext.Provider value={responseStartedAt}>
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <div
         ref={scrollRef}
@@ -302,7 +311,11 @@ export function MessageList({
                     !inferenceActivity &&
                     !contextStatus &&
                     status === "submitted" &&
-                    message.role === "user" && <PendingIndicator />}
+                    message.role === "user" && (
+                      <div role="status" aria-label={t("chat.messages.assistantResponding")}>
+                        <ResponsePending />
+                      </div>
+                    )}
                 </>
               );
             } else if (error && item.index === errorOffset) {
@@ -394,6 +407,7 @@ export function MessageList({
         </div>
       )}
     </div>
+    </ResponseStartContext.Provider>
   );
 }
 
@@ -475,19 +489,6 @@ function ReconnectingIndicator() {
       <LoaderCircle className="size-3.5 animate-spin" />
       {t("chat.messages.reconnecting")}
     </p>
-  );
-}
-
-function PendingIndicator() {
-  const { t } = useTranslation();
-  return (
-    <div
-      className="flex items-center gap-1.5 py-2"
-      role="status"
-      aria-label={t("chat.messages.assistantResponding")}
-    >
-      <PendingDots />
-    </div>
   );
 }
 
