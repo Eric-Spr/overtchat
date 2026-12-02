@@ -233,6 +233,7 @@ function ChatSurface({
     error: modelsError,
   } = useModelConfigs();
   const {
+    data: savedHistory,
     refreshing: refreshingMessages,
     refresh: refreshMessages,
   } = useChatMessages(isNew ? null : chatId);
@@ -1001,6 +1002,7 @@ function ChatSurface({
         <MessageList
           contextStatus={contextStatus}
           messages={messages}
+          messageTimes={savedHistory?.messageTimes}
           streaming={streaming}
           status={status}
           error={error}
