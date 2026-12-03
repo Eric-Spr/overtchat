@@ -1,5 +1,8 @@
 import "server-only";
-import zlib from "node:zlib";
+import { posix } from "node:path";
+import { promisify } from "node:util";
+import { inflateRaw } from "node:zlib";
+import { DOMParser } from "linkedom";
 
 export const MAX_BYTES_IMAGE = 20 * 1024 * 1024;
 export const MAX_BYTES_DOC = 15 * 1024 * 1024;
@@ -217,48 +220,77 @@ function assertSafeZipSize(buf: Buffer, maxBytes: number, kind: string): void {
 }
 
 interface ZipCentralEntry {
-  name: string;
   method: number;
   compressedSize: number;
+  uncompressedSize: number;
   localHeaderOffset: number;
 }
 
-/** Reads every central-directory entry's name, compression and local header offset. */
-function listZipEntries(buf: Buffer, kind: string): ZipCentralEntry[] {
-  const eocd = findZipEndOfCentralDirectory(buf, kind);
+function pptxEntries(buf: Buffer): Map<string, ZipCentralEntry> {
+  const eocd = findZipEndOfCentralDirectory(buf, "PPTX");
   const numEntries = buf.readUInt16LE(eocd + 10);
   let pos = buf.readUInt32LE(eocd + 16);
-  const entries: ZipCentralEntry[] = [];
+  let total = 0;
+  const entries = new Map<string, ZipCentralEntry>();
   for (let i = 0; i < numEntries; i++) {
-    if (buf.readUInt32LE(pos) !== ZIP_CD_SIG) {
-      throw new ExtractionError(`Corrupt ${kind} archive.`, 422);
+    if (pos + 46 > eocd || buf.readUInt32LE(pos) !== ZIP_CD_SIG) {
+      throw new ExtractionError("Corrupt PPTX archive.");
     }
     const method = buf.readUInt16LE(pos + 10);
     const compressedSize = buf.readUInt32LE(pos + 20);
+    const uncompressedSize = buf.readUInt32LE(pos + 24);
     const nameLen = buf.readUInt16LE(pos + 28);
     const extraLen = buf.readUInt16LE(pos + 30);
     const commentLen = buf.readUInt16LE(pos + 32);
     const localHeaderOffset = buf.readUInt32LE(pos + 42);
-    const name = buf.toString("utf8", pos + 46, pos + 46 + nameLen);
-    entries.push({ name, method, compressedSize, localHeaderOffset });
-    pos += 46 + nameLen + extraLen + commentLen;
+    const nameStart = pos + 46;
+    const nameEnd = nameStart + nameLen;
+    pos = nameEnd + extraLen + commentLen;
+    if (pos > eocd) throw new ExtractionError("Corrupt PPTX archive.");
+    total += uncompressedSize;
+    if (total > 100 * 1024 * 1024) {
+      throw new ExtractionError("PPTX decompresses to an unsafe size.");
+    }
+    const name = buf.toString("utf8", nameStart, nameEnd);
+    if (entries.has(name)) throw new ExtractionError("Corrupt PPTX archive.");
+    entries.set(name, { method, compressedSize, uncompressedSize, localHeaderOffset });
   }
   return entries;
 }
 
-/** Reads one entry's content, inflating it when the archive stored it compressed. */
-function readZipEntry(buf: Buffer, entry: ZipCentralEntry, kind: string): Buffer {
+const inflateZipEntry = promisify(inflateRaw);
+
+async function readPptxXml(buf: Buffer, entry: ZipCentralEntry): Promise<Document> {
+  if (entry.uncompressedSize > 8 * 1024 * 1024) {
+    throw new ExtractionError("PPTX contains an oversized XML part.");
+  }
   const pos = entry.localHeaderOffset;
-  if (buf.readUInt32LE(pos) !== ZIP_LOCAL_SIG) {
-    throw new ExtractionError(`Corrupt ${kind} archive.`, 422);
+  if (pos + 30 > buf.length || buf.readUInt32LE(pos) !== ZIP_LOCAL_SIG) {
+    throw new ExtractionError("Corrupt PPTX archive.");
   }
   const nameLen = buf.readUInt16LE(pos + 26);
   const extraLen = buf.readUInt16LE(pos + 28);
   const dataStart = pos + 30 + nameLen + extraLen;
-  const data = buf.subarray(dataStart, dataStart + entry.compressedSize);
-  if (entry.method === 0) return Buffer.from(data);
-  if (entry.method === 8) return zlib.inflateRawSync(data);
-  throw new ExtractionError(`Unsupported ${kind} compression method.`, 422);
+  const dataEnd = dataStart + entry.compressedSize;
+  if (dataEnd > buf.length) throw new ExtractionError("Corrupt PPTX archive.");
+  if (entry.method !== 0 && entry.method !== 8) {
+    throw new ExtractionError("Unsupported PPTX compression method.");
+  }
+  const data = buf.subarray(dataStart, dataEnd);
+  let xml: Buffer;
+  try {
+    xml = entry.method === 0
+      ? data
+      : await inflateZipEntry(data, { maxOutputLength: Math.max(1, entry.uncompressedSize) });
+  } catch {
+    throw new ExtractionError("Corrupt PPTX archive.");
+  }
+  if (xml.length !== entry.uncompressedSize) {
+    throw new ExtractionError("Corrupt PPTX archive.");
+  }
+  const document = new DOMParser().parseFromString(xml.toString("utf8"), "text/xml");
+  if (!document.documentElement) throw new ExtractionError("Invalid PPTX XML.");
+  return document;
 }
 
 async function readSpreadsheet(buffer: Buffer): Promise<string> {
@@ -280,52 +312,73 @@ async function readSpreadsheet(buffer: Buffer): Promise<string> {
   return text;
 }
 
-const SLIDE_NAME = /^ppt\/slides\/slide(\d+)\.xml$/;
-
 async function readPptx(buffer: Buffer): Promise<string> {
-  assertSafeZipSize(buffer, 100 * 1024 * 1024, "PPTX");
-  const slides = listZipEntries(buffer, "PPTX")
-    .map((entry) => ({ entry, match: SLIDE_NAME.exec(entry.name) }))
-    .filter(
-      (slide): slide is { entry: ZipCentralEntry; match: RegExpExecArray } =>
-        slide.match !== null,
-    )
-    .sort((a, b) => Number(a.match[1]) - Number(b.match[1]));
-  if (slides.length === 0) {
-    throw new ExtractionError("No slides found in PPTX.", 422);
+  const entries = pptxEntries(buffer);
+  const presentation = entries.get("ppt/presentation.xml");
+  const relationships = entries.get("ppt/_rels/presentation.xml.rels");
+  if (!presentation || !relationships) {
+    throw new ExtractionError("Invalid PPTX presentation.");
   }
-  const text = slides
-    .map(({ entry }, index) => {
-      const xml = readZipEntry(buffer, entry, "PPTX").toString("utf8");
-      const body = slideText(xml);
-      return body ? `# Slide ${index + 1}\n${body}` : `# Slide ${index + 1}`;
-    })
-    .join("\n\n")
-    .trim();
-  if (!text) throw new ExtractionError("No text extracted from PPTX.", 422);
-  return text;
+
+  const rels = await readPptxXml(buffer, relationships);
+  const targets = new Map<string, string>();
+  for (const rel of rels.documentElement.children) {
+    const id = rel.getAttribute("Id");
+    const target = rel.getAttribute("Target");
+    if (
+      id && target &&
+      xmlName(rel) === "Relationship" &&
+      rel.getAttribute("Type")?.endsWith("/slide") &&
+      rel.getAttribute("TargetMode") !== "External"
+    ) {
+      const path = target.startsWith("/")
+        ? posix.normalize(target).slice(1)
+        : posix.join("ppt", target);
+      targets.set(id, path);
+    }
+  }
+
+  const deck = await readPptxXml(buffer, presentation);
+  const slideList = Array.from(deck.documentElement.children).find(
+    (element) => xmlName(element) === "sldIdLst",
+  );
+  if (!slideList?.children.length) throw new ExtractionError("No slides found in PPTX.");
+
+  const slides: string[] = [];
+  const seen = new Set<string>();
+  for (const [index, slide] of Array.from(slideList.children).entries()) {
+    if (xmlName(slide) !== "sldId") continue;
+    const id = Array.from(slide.attributes).find((attr) => attr.name.endsWith(":id"))?.value;
+    const path = id && targets.get(id);
+    const entry = path && entries.get(path);
+    if (!path || !entry || seen.has(path)) {
+      throw new ExtractionError("Invalid slide reference in PPTX.");
+    }
+    seen.add(path);
+    const body = slideText(await readPptxXml(buffer, entry));
+    if (body) slides.push(`# Slide ${index + 1}\n${body}`);
+  }
+  if (!slides.length) throw new ExtractionError("No text extracted from PPTX.");
+  return slides.join("\n\n");
 }
 
-/** Joins the runs of each paragraph in a slide's DrawingML text bodies. */
-function slideText(xml: string): string {
+function xmlName(element: Element): string {
+  return element.localName.split(":").at(-1) ?? "";
+}
+
+function slideText(xml: Document): string {
   const paragraphs: string[] = [];
-  for (const paragraph of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)) {
-    const runs = [...paragraph[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map(
-      (run) => decodeXmlEntities(run[1]),
-    );
-    const line = runs.join("");
-    if (line) paragraphs.push(line);
+  for (const paragraph of xml.querySelectorAll("*")) {
+    if (xmlName(paragraph) !== "p") continue;
+    const line = Array.from(paragraph.children).map((child) => {
+      const name = xmlName(child);
+      if (name === "br") return "\n";
+      if (name !== "r" && name !== "fld") return "";
+      return Array.from(child.children).find((run) => xmlName(run) === "t")?.textContent ?? "";
+    }).join("");
+    if (line.trim()) paragraphs.push(line);
   }
-  return paragraphs.join("\n");
-}
-
-function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
+  return paragraphs.join("\n").trim();
 }
 
 function readUtf8(buffer: Buffer): string {
