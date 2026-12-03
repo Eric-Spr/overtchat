@@ -4,6 +4,9 @@ import { promisify } from "node:util";
 import { inflateRaw } from "node:zlib";
 import { DOMParser } from "linkedom";
 
+type XmlDocument = ReturnType<InstanceType<typeof DOMParser>["parseFromString"]>;
+type XmlElement = XmlDocument["documentElement"];
+
 export const MAX_BYTES_IMAGE = 20 * 1024 * 1024;
 export const MAX_BYTES_DOC = 15 * 1024 * 1024;
 export const MAX_BYTES_TEXT = 5 * 1024 * 1024;
@@ -238,7 +241,7 @@ function pptxEntries(buf: Buffer): Map<string, ZipCentralEntry> {
 
 const inflateZipEntry = promisify(inflateRaw);
 
-async function readPptxXml(buf: Buffer, entry: ZipCentralEntry): Promise<Document> {
+async function readPptxXml(buf: Buffer, entry: ZipCentralEntry): Promise<XmlDocument> {
   if (entry.uncompressedSize > 8 * 1024 * 1024) {
     throw new ExtractionError("PPTX contains an oversized XML part.");
   }
@@ -300,7 +303,7 @@ async function readPptx(buffer: Buffer): Promise<string> {
 
   const rels = await readPptxXml(buffer, relationships);
   const targets = new Map<string, string>();
-  for (const rel of rels.documentElement.children) {
+  for (const rel of Array.from(rels.documentElement.children) as XmlElement[]) {
     const id = rel.getAttribute("Id");
     const target = rel.getAttribute("Target");
     if (
@@ -317,16 +320,19 @@ async function readPptx(buffer: Buffer): Promise<string> {
   }
 
   const deck = await readPptxXml(buffer, presentation);
-  const slideList = Array.from(deck.documentElement.children).find(
+  const slideList = (Array.from(deck.documentElement.children) as XmlElement[]).find(
     (element) => xmlName(element) === "sldIdLst",
   );
   if (!slideList?.children.length) throw new ExtractionError("No slides found in PPTX.");
 
   const slides: string[] = [];
   const seen = new Set<string>();
-  for (const [index, slide] of Array.from(slideList.children).entries()) {
+  const slideIds = Array.from(slideList.children) as XmlElement[];
+  for (const [index, slide] of slideIds.entries()) {
     if (xmlName(slide) !== "sldId") continue;
-    const id = Array.from(slide.attributes).find((attr) => attr.name.endsWith(":id"))?.value;
+    const id = (Array.from(slide.attributes) as Array<{ name: string; value: string }>).find(
+      (attr) => attr.name.endsWith(":id"),
+    )?.value;
     const path = id && targets.get(id);
     const entry = path && entries.get(path);
     if (!path || !entry || seen.has(path)) {
@@ -340,19 +346,22 @@ async function readPptx(buffer: Buffer): Promise<string> {
   return slides.join("\n\n");
 }
 
-function xmlName(element: Element): string {
+function xmlName(element: XmlElement): string {
   return element.localName.split(":").at(-1) ?? "";
 }
 
-function slideText(xml: Document): string {
+function slideText(xml: XmlDocument): string {
   const paragraphs: string[] = [];
   for (const paragraph of xml.querySelectorAll("*")) {
     if (xmlName(paragraph) !== "p") continue;
-    const line = Array.from(paragraph.children).map((child) => {
+    const line = (Array.from(paragraph.children) as XmlElement[]).map((child) => {
       const name = xmlName(child);
       if (name === "br") return "\n";
       if (name !== "r" && name !== "fld") return "";
-      return Array.from(child.children).find((run) => xmlName(run) === "t")?.textContent ?? "";
+      const run = (Array.from(child.children) as XmlElement[]).find(
+        (candidate) => xmlName(candidate) === "t",
+      );
+      return run?.textContent ?? "";
     }).join("");
     if (line.trim()) paragraphs.push(line);
   }
