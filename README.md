@@ -1,3 +1,15 @@
+<!-- fork-notice:start -->
+> [!IMPORTANT]
+> **Personal fork — not a release channel**
+>
+> `main` tracks [yoloyash/overtchat](https://github.com/yoloyash/overtchat) and adds this notice.
+> Feature branches (`feat/*`, `fix/*`) start from **upstream** `main`, so upstream pull requests stay clean.
+> A scheduled agent merges new upstream commits into `main`; GitHub's **Sync fork** button would discard this notice.
+> Images are built on demand for self-hosting tests. There are no releases or support here.
+>
+> Active work: scanned-PDF OCR · OpenCode v2 agent support · web/mobile fixes
+<!-- fork-notice:end -->
+
 <p align="center">
   <img src=".github/assets/banner.png" alt="OvertChat" width="400">
 </p>
