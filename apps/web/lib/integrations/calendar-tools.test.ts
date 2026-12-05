@@ -113,7 +113,8 @@ describe("tool inputs", () => {
       | "calendar_update_event"
       | "calendar_delete_event",
   ) =>
-    tools.createCalendarTools("ada")[name].inputSchema as {
+    // AI SDK 7.1 types a tool input as a Zod-or-JSON union; these tools use Zod.
+    tools.createCalendarTools("ada")[name].inputSchema as unknown as {
       safeParse: (value: unknown) => {
         success: boolean;
         data?: Record<string, unknown>;
