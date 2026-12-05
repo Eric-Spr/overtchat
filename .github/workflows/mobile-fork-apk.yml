@@ -1,7 +1,8 @@
 # Fork-only Android sideload build. The upstream mobile workflow publishes
 # Play/App Store artifacts and needs upstream signing credentials; this one
 # produces a signed APK from the fork keystore on demand or from a
-# fork-mobile-v* tag.
+# fork-mobile-v* tag. Set the EXPO_PROJECT_ID repository variable to the Expo
+# project that owns this fork's push notifications.
 name: Fork Android APK
 
 on:
@@ -62,6 +63,15 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Check fork Expo project
+        env:
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+        run: |
+          if [[ -z "$EXPO_PROJECT_ID" ]]; then
+            echo "::error::Set the EXPO_PROJECT_ID repository variable to your Expo project ID."
+            exit 1
+          fi
+
       - name: Install Android signing and Firebase credentials
         working-directory: apps/mobile
         env:
@@ -95,6 +105,7 @@ jobs:
         working-directory: apps/mobile
         env:
           CI: "1"
+          EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
         run: npx expo prebuild --platform android --clean --no-install
 
       - name: Configure release signing
@@ -103,6 +114,7 @@ jobs:
       - name: Build release APK
         working-directory: apps/mobile/android
         env:
+          EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
           SENTRY_DISABLE_AUTO_UPLOAD: "true"
           SENTRY_ALLOW_FAILURE: "true"
         run: ./gradlew assembleRelease --no-daemon
