@@ -1,0 +1,122 @@
+# Fork-only Android sideload build. The upstream mobile workflow publishes
+# Play/App Store artifacts and needs upstream signing credentials; this one
+# produces a signed APK from the fork keystore on demand or from a
+# fork-mobile-v* tag.
+name: Fork Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag to build
+        required: true
+        default: fork
+        type: string
+  push:
+    tags:
+      - "fork-mobile-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check mobile version
+        id: version
+        run: |
+          VERSION="$(node -p "require('./apps/mobile/app.json').expo.version")"
+          PACKAGE_VERSION="$(node -p "require('./apps/mobile/package.json').version")"
+          VERSION_CODE="$(node -p "require('./apps/mobile/app.json').expo.android.versionCode")"
+          test "$PACKAGE_VERSION" = "$VERSION"
+          test "$VERSION_CODE" != "undefined"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            test "${GITHUB_REF_NAME}" = "fork-mobile-v${VERSION}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Android signing and Firebase credentials
+        working-directory: apps/mobile
+        env:
+          ANDROID_CREDENTIALS_JSON: ${{ secrets.ANDROID_CREDENTIALS_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [[ -z "$ANDROID_CREDENTIALS_JSON" || -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_GOOGLE_SERVICES_JSON" ]]; then
+            echo "::error::Configure ANDROID_CREDENTIALS_JSON, ANDROID_KEYSTORE_BASE64, and ANDROID_GOOGLE_SERVICES_JSON in GitHub Actions secrets."
+            exit 1
+          fi
+          umask 077
+          mkdir -p credentials/android
+          printf '%s' "$ANDROID_CREDENTIALS_JSON" > credentials.json
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > credentials/android/keystore.jks
+          printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > google-services.json
+
+      - name: Export signing environment
+        working-directory: apps/mobile
+        run: |
+          node <<'NODE' >> "$GITHUB_ENV"
+          const { android } = require("./credentials.json");
+          const keystore = android.keystore;
+          console.log(`OVERTCHAT_KEYSTORE_FILE=${process.env.GITHUB_WORKSPACE}/apps/mobile/${keystore.keystorePath}`);
+          console.log(`OVERTCHAT_KEYSTORE_PASSWORD=${keystore.keystorePassword}`);
+          console.log(`OVERTCHAT_KEY_ALIAS=${keystore.keyAlias}`);
+          console.log(`OVERTCHAT_KEY_PASSWORD=${keystore.keyPassword}`);
+          NODE
+
+      - name: Generate native Android project
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Configure release signing
+        run: node .github/scripts/fork-android-signing.mjs apps/mobile/android/app/build.gradle
+
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+          SENTRY_ALLOW_FAILURE: "true"
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist/mobile
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk \
+            "dist/mobile/overtchat-v${{ steps.version.outputs.version }}.apk"
+          ls -lh "dist/mobile/overtchat-v${{ steps.version.outputs.version }}.apk"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: overtchat-fork-android-${{ steps.version.outputs.version }}
+          path: dist/mobile/overtchat-v${{ steps.version.outputs.version }}.apk
+          if-no-files-found: error
+          retention-days: 14
