@@ -8,8 +8,19 @@ module.exports = ({ config }) => {
   const googleServicesFile =
     process.env.GOOGLE_SERVICES_JSON ??
     (fs.existsSync(localFile) ? localFile : undefined);
+  // Fork builds register their Expo push tokens under their own project.
+  const projectId =
+    process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ||
+    config.extra?.eas?.projectId;
   return {
     ...config,
+    extra: {
+      ...config.extra,
+      eas: {
+        ...config.extra?.eas,
+        ...(projectId ? { projectId } : {}),
+      },
+    },
     android: {
       ...config.android,
       ...(googleServicesFile ? { googleServicesFile } : {}),
