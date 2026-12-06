@@ -20,7 +20,7 @@ export const tools = {
       "Supported models render interactive charts, tables, forms and cards with OpenUI. On demand tool access is recommended.",
     toolAccessTitle: "Tool access",
     toolAccessDescription:
-      "On demand loads the OpenUI instructions when a message calls for an interface, or when you ask for one from the + menu or /openui. Always available adds about 7,400 tokens to every request.",
+      "On demand loads the OpenUI instructions when a message calls for an interface, or when you ask for one from the + menu or /openui. Always available adds about 7,900 tokens to every request.",
     toolAccessLabel: "Interactive UI tool access",
   },
   accessChoice: {
@@ -213,7 +213,7 @@ export const tools = {
     interactiveUiDescription:
       "Supported models render interactive charts, tables, forms and cards with OpenUI. On demand tool access is recommended. Saved on this device.",
     interactiveUiToolAccessDetail:
-      "On demand loads the OpenUI instructions when a message calls for an interface, or when you ask for one from the + menu. Always available adds about 7,400 tokens to every request.",
+      "On demand loads the OpenUI instructions when a message calls for an interface, or when you ask for one from the + menu. Always available adds about 7,900 tokens to every request.",
     connectedToolsTitle: "Connected tools",
     connectedToolsDescription: "Your choices apply to your account on this server.",
     manageMcpDetail: "Add or configure tool servers in your browser.",
