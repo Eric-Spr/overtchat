@@ -32,15 +32,15 @@ describe("OpenUI tool contract", () => {
     countTextTokens("Initialize the chat tokenizer.");
   }, 30_000);
 
-  it("uses the exact renderer spec and keeps the complete prompt under 7900 tokens", () => {
+  it("uses the exact renderer spec and keeps the complete prompt under 8400 tokens", () => {
     expect(OPENUI_CHAT_LIBRARY_SPEC).toEqual(openuiChatLibrary.toSpec());
     expect(OPENUI_TOOL_PROMPT).toContain("@ToAssistant");
     expect(OPENUI_TOOL_PROMPT).toContain("text argument");
     expect(OPENUI_TOOL_PROMPT).toContain("@Reset");
     expect(OPENUI_TOOL_PROMPT).not.toContain("@Count");
-    // Settings quote about 7,400 tokens; update that copy if this range moves.
-    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeGreaterThan(6900);
-    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeLessThan(7900);
+    // Settings quote about 7,900 tokens; update that copy if this range moves.
+    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeGreaterThan(7400);
+    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeLessThan(8400);
   });
   it.each([undefined, null, 123, {}, [], true])(
     "safely ignores malformed streamed arguments: %j",
@@ -144,6 +144,32 @@ describe("OpenUI tool contract", () => {
       "https://images.test/",
     );
     expect(validateOpenUIProgram(withRealImages)).toBe(withRealImages);
+  });
+  it("asks for layouts that follow the content and ships a second, different example", () => {
+    expect(OPENUI_TOOL_PROMPT).toContain("Choose the layout from the shape of the content");
+    expect(OPENUI_TOOL_PROMPT).toContain("Never use Tabs to split one list or ranking into categories");
+    expect(OPENUI_TOOL_PROMPT).toContain("CardHeader, Callout and FollowUpBlock are optional");
+    expect(OPENUI_TOOL_PROMPT).toContain("syntax reference only");
+
+    const example = OPENUI_TOOL_PROMPT.match(
+      /Example - items rated on two scales[^\n]*\n```\n([\s\S]*?)\n```/,
+    )?.[1];
+    expect(example).toBeDefined();
+    const parsed = createParser(OPENUI_CHAT_LIBRARY_SPEC.schema!, "Card").parse(
+      example!,
+    );
+    expect(parsed.meta).toMatchObject({
+      incomplete: false,
+      errors: [],
+      unresolved: [],
+      orphaned: [],
+    });
+    expect(
+      (parsed.root!.props.children as { typeName: string }[]).map(
+        (child) => child.typeName,
+      ),
+    ).toEqual(["TextContent", "ScatterChart", "Table"]);
+    expect(validateOpenUIProgram(example)).toBe(example);
   });
   it.each([
     [

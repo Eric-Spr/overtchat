@@ -22,7 +22,7 @@ export const tools: Translation["tools"] = {
       "Les modèles compatibles affichent des graphiques, tableaux, formulaires et cartes interactifs avec OpenUI. L’accès aux outils à la demande est recommandé.",
     toolAccessTitle: "Accès aux outils",
     toolAccessDescription:
-      "À la demande charge les instructions OpenUI lorsqu’un message nécessite une interface, ou lorsque vous en demandez une depuis le menu + ou /openui. Toujours disponible ajoute environ 7 400 tokens à chaque requête.",
+      "À la demande charge les instructions OpenUI lorsqu’un message nécessite une interface, ou lorsque vous en demandez une depuis le menu + ou /openui. Toujours disponible ajoute environ 7 900 tokens à chaque requête.",
     toolAccessLabel: "Accès à l’outil d’interface interactive",
   },
   accessChoice: {
@@ -240,7 +240,7 @@ export const tools: Translation["tools"] = {
     interactiveUiDescription:
       "Les modèles compatibles affichent des graphiques, tableaux, formulaires et cartes interactifs avec OpenUI. L’accès aux outils à la demande est recommandé. Enregistré sur cet appareil.",
     interactiveUiToolAccessDetail:
-      "À la demande charge les instructions OpenUI lorsqu’un message nécessite une interface, ou lorsque vous en demandez une depuis le menu +. Toujours disponible ajoute environ 7 400 tokens à chaque requête.",
+      "À la demande charge les instructions OpenUI lorsqu’un message nécessite une interface, ou lorsque vous en demandez une depuis le menu +. Toujours disponible ajoute environ 7 900 tokens à chaque requête.",
     connectedToolsTitle: "Outils connectés",
     connectedToolsDescription:
       "Vos choix s’appliquent à votre compte sur ce serveur.",

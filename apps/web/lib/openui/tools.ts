@@ -40,7 +40,9 @@ const PLACEHOLDER_IMAGE_HOSTS = [
   "example.net",
 ];
 
-const CARD_LIST_EXAMPLE = `Example - collection of items with pictures, one card per item (the image URLs stand in for URLs taken from tool results):
+// Two deliberately different layouts: with a single example, models reuse its
+// structure for every answer.
+const CARD_LIST_EXAMPLE = `Example - collection of items with pictures, one card per item (syntax reference only; choose the layout from the content, not from this example; the image URLs stand in for URLs taken from tool results):
 \`\`\`
 root = Card([header, films, followUps], sources)
 header = CardHeader("Comedies this year", "Sorted by critic score")
@@ -58,10 +60,23 @@ q1 = FollowUpItem("Where can I stream The Last Picnic?")
 sources = [{title: "Best comedies of the year", sourceName: "Film Review Site", url: "https://example.com/best-comedies"}]
 \`\`\``;
 
+const RATED_ITEMS_EXAMPLE = `Example - items rated on two scales, answer first, without header or tabs:
+\`\`\`
+root = Card([answer, matrix, ranking])
+answer = TextContent("Start with the URL allowlist: least effort for clear impact.")
+matrix = ScatterChart([quick, larger], "Effort (1-5)", "Impact (1-5)")
+quick = ScatterSeries("Quick wins", [Point(1, 4), Point(2, 5)])
+larger = ScatterSeries("Larger projects", [Point(4, 5), Point(5, 3)])
+ranking = Table([idea, effort, impact])
+idea = Col("Idea", ["URL allowlist", "Parse errors", "Loop syntax", "Schema version"])
+effort = Col("Effort", [1, 2, 4, 5], "number")
+impact = Col("Impact", [4, 5, 5, 3], "number")
+\`\`\``;
+
 export const OPENUI_TOOL_PROMPT = generateSystemPrompt({
   library: OPENUI_CHAT_LIBRARY_SPEC,
   promptOptions: {
-    examples: [CARD_LIST_EXAMPLE],
+    examples: [CARD_LIST_EXAMPLE, RATED_ITEMS_EXAMPLE],
     toolCalls: false,
     bindings: true,
     builtinFunctions: false,
@@ -75,6 +90,9 @@ export const OPENUI_TOOL_PROMPT = generateSystemPrompt({
       "Only use components and actions in this library. Query and Mutation are unavailable; use chat tools to obtain data before presentation.",
       "Provide a complete readable equivalent in the text argument, including important values, labels and sources. It is used for copy, speech, search and fallback; do not repeat it as assistant prose.",
       `When using ${OPENUI_PRESENT_TOOL_NAME}, FollowUpBlock clicks, Button @ToAssistant actions, and Form submissions start a new user turn automatically.`,
+      "Choose the layout from the shape of the content, not from habit: a ranking or comparison of many items → Table or a numbered ListBlock; two scores per item (effort and impact, price and quality) → ScatterChart plus Table; a process → Steps; a few headline numbers → OverviewCardBlock; key/value facts → EntityList or SnippetCardBlock; change over time → LineChart or AreaChart; shares of a whole → PieChart; an explanation → MarkDownRenderer or SectionBlock; things with pictures → cards as described below. Build the answer around one main component and add at most two supporting ones.",
+      "Use Tabs only for parallel views of similar size that the user switches between, such as the same data per year or per platform. Never use Tabs to split one list or ranking into categories; show it in one Table or ListBlock with a column or Tag for the category.",
+      "CardHeader, Callout and FollowUpBlock are optional. Add a CardHeader only when its title says more than the question, at most one Callout and only for a warning or the single key takeaway, and at most three follow-ups. Open with the main component or one sentence of answer when that is clearer.",
       "Keep each item's picture and facts together. For a collection of things with pictures (films, series, books, products, places, recipes), render one card per item: a CompositeCardBlock whose items have an ImageTextLarge header (picture, title, short meta line) and the details in the body (one Text sentence, a TagBlock for short facts such as rating, genre or price), or a VisualCardBlock when one short line per item is enough. Never show those pictures in an ImageGallery or Carousel with the details in a separate Table or list.",
       "Use Table only for short comparable values: at most 4 columns, every cell a number, date, name or a few words. Put sentences in card bodies, ListItem subtitles or TextContent. Wide tables are cut off on phones.",
       "Give every SectionItem, TabItem and AccordionItem at least one content component, and define every statement it references. Leave out a section rather than leaving it empty.",
