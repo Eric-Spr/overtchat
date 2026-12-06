@@ -215,6 +215,12 @@ export const chat: Translation["chat"] = {
     continueResponse: "继续生成",
     forkFromResponse: "从此回复创建分支对话",
     forkFailed: "无法创建分支对话",
+    escalateToAgent: "升级给 Agent",
+    escalateFailed: "无法升级给 Agent",
+    escalateTooLarge: "对话过长，无法附加。请从较早的回复升级。",
+    escalateMessageMissing: "该回复已不可用，请重试。",
+    escalateNoAgents: "没有可用的 Agent 工作区",
+    escalateNoAgentsHint: "请先设置一个带文件夹的 Agent 连接，然后重试。",
     editMessage: "编辑消息",
     copyFailedTitle: "复制失败",
     copyFailedDescription: "浏览器拒绝了剪贴板访问权限。",
@@ -467,6 +473,9 @@ export const chat: Translation["chat"] = {
     renderFailed: "无法渲染交互式界面。下方显示可读回答。",
     partialRenderFailed: "部分交互式内容无法渲染。下方显示可读回答。",
     unavailableInClient: "此客户端不支持交互式界面。",
+  },
+  richBlocks: {
+    moreSteps_other: "还有 {{count}} 个步骤",
   },
   image: {
     createTitleWithModel: "生成图片 · {{model}}",

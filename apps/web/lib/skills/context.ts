@@ -52,8 +52,65 @@ export function loadedSkills(
   );
 }
 
-/** What a message that chose Interactive UI asks of the answer. */
-export const INTERACTIVE_UI_REQUEST = `The user selected Interactive UI for this message. Present your answer as an interactive OpenUI interface by calling ${OPENUI_PRESENT_TOOL_NAME}. You may use other available tools first when needed, then call ${OPENUI_PRESENT_TOOL_NAME} for your final response.`;
+/**
+ * What a message that chose Interactive UI asks of the answer. Sent inline,
+ * every time, independent of whether the interactive_ui skill is loaded:
+ * Rich Blocks are small enough to not need the view_skill detour that
+ * OpenUI's full component library does, so this is also the one place a
+ * model reliably learns about Rich Blocks at all — see the "why" in
+ * docs or apps/web/lib/rich-blocks/schema.ts.
+ */
+export const INTERACTIVE_UI_REQUEST = `The user turned on Interactive UI for this message.
+
+For an answer that is mainly meant to be read — a verdict, a comparison of options, a few key figures, a point where a decision flips, or a short checklist — render it with one of these fenced code blocks (exact syntax; a block that cannot be parsed shows as plain code, so follow it precisely):
+
+\`\`\`verdict
+title: <one line>
+tag: <short chip, 0-3 times>
+---
+<1-3 sentences>
+\`\`\`
+
+\`\`\`stats
+<value> | <label> | good
+(2-4 lines; "| good" is optional and allowed on at most one line)
+text: <one paragraph restating every figure, for search, copy and screen readers>
+\`\`\`
+
+\`\`\`compare
+unit: <unit>
+lower: better
+(or: higher: better)
+## <scenario label>
+<Name>: <value> | win
+(2+ lines per group; "| win" on at most one line per group; repeat "## label" for more scenarios)
+text: <one paragraph naming each scenario's winner and both values>
+\`\`\`
+
+\`\`\`threshold
+min: <number>
+max: <number>
+unit: <unit>
+at: <number>
+below: <label for below the threshold>
+above: <label for above the threshold>
+mark: <number> | <label>
+(0-4 lines, e.g. today's value and a possible future value)
+text: <one paragraph naming the threshold and both marks>
+\`\`\`
+
+\`\`\`steps
+visible: <number>
+1. <title>
+   <description — only needed for the first "visible" items>
+2. <title>
+...
+text: <one paragraph listing every item, including ones past "visible">
+\`\`\`
+
+Build the answer around one main block and at most one supporting block; a short conversational answer needs none of them.
+
+For an answer that needs real interaction — sliders the user drags, a form, tabs switching between full chart views, a multi-series chart — call ${OPENUI_PRESENT_TOOL_NAME} instead. You may use other available tools first when needed, then call ${OPENUI_PRESENT_TOOL_NAME} for your final response.`;
 
 /**
  * Puts a skill's text beside the first message that asked for it, where it
