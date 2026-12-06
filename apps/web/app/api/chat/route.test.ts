@@ -2583,7 +2583,7 @@ describe("chat route setup boundary", () => {
     expect(textsOf(replayed().at(-1)!)).toEqual([
       "Hello",
       expect.stringContaining('<skill id="interactive_ui"'),
-      expect.stringContaining("The user selected Interactive UI for this message"),
+      expect.stringContaining("The user turned on Interactive UI for this message"),
     ]);
 
     // Without a renderer, or spoken, there is nothing to offer.
