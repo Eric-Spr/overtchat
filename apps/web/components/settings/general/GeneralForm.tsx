@@ -45,7 +45,9 @@ import {
 } from "@/lib/chat/session-cost";
 import {
   DEFAULT_EXPAND_ACTIVITY,
+  DEFAULT_EXPAND_THINKING,
   EXPAND_ACTIVITY_STORAGE_KEY,
+  EXPAND_THINKING_STORAGE_KEY,
 } from "@/lib/chat/activity-expansion";
 
 type ThemeValue = "light" | "dark" | "system";
@@ -88,6 +90,10 @@ export function GeneralForm() {
   const [expandActivity, setExpandActivity] = useLocalStorage<boolean>(
     EXPAND_ACTIVITY_STORAGE_KEY,
     DEFAULT_EXPAND_ACTIVITY,
+  );
+  const [expandThinking, setExpandThinking] = useLocalStorage<boolean>(
+    EXPAND_THINKING_STORAGE_KEY,
+    DEFAULT_EXPAND_THINKING,
   );
   const [fontId, setFontId] = useLocalStorage<FontId>(
     FONT_STORAGE_KEY,
@@ -235,6 +241,22 @@ export function GeneralForm() {
             checked={expandActivity}
             onCheckedChange={(next) => setExpandActivity(next)}
             aria-label={t("settings.general.messages.expandActivity.title")}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          title={t("settings.general.messages.expandThinking.title")}
+          description={t("settings.general.messages.expandThinking.description")}
+          htmlFor="expand-thinking"
+          align="center"
+          controlAlign="end"
+          layout="toggle"
+        >
+          <Switch
+            id="expand-thinking"
+            checked={expandThinking}
+            onCheckedChange={(next) => setExpandThinking(next)}
+            aria-label={t("settings.general.messages.expandThinking.title")}
           />
         </SettingsRow>
 
