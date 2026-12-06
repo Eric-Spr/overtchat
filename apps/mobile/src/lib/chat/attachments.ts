@@ -18,6 +18,7 @@ export const DOCUMENT_PICKER_TYPES = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "text/*",
 ] as const;
 
@@ -27,7 +28,7 @@ export const DOCUMENT_PICKER_TYPES = [
  * plain-text file is otherwise covered there by its `text/*` MIME type.
  */
 const READABLE_EXTENSIONS = new Set([
-  "pdf", "docx", "xlsx", "xls",
+  "pdf", "docx", "xlsx", "xls", "pptx",
   "txt", "md", "csv", "json", "yaml", "yml", "toml",
   "py", "js", "ts", "tsx", "jsx", "go", "rs", "java", "c", "cpp", "h", "sh", "sql",
 ]);
