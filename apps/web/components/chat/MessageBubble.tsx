@@ -14,6 +14,7 @@ import {
 import { Streamdown } from "streamdown";
 import { useMarkdownLabels } from "@/lib/chat/useMarkdownLabels";
 import {
+  Bot,
   Check,
   Copy,
   GitBranch,
@@ -108,6 +109,7 @@ export function MessageBubble({
   onRegenerate,
   onContinue,
   onFork,
+  onEscalate,
   onImageReference,
   onOpenUIAction,
   openuiStates,
@@ -130,6 +132,8 @@ export function MessageBubble({
   onContinue?: (id: string) => void;
   /** Starts a chat from the conversation up to this reply. */
   onFork?: (id: string) => void;
+  /** Starts an agent session from the conversation up to this reply. */
+  onEscalate?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   openuiStates?: Map<string, OpenUIFormState>;
@@ -216,6 +220,7 @@ export function MessageBubble({
       onRegenerate={onRegenerate}
       onContinue={onContinue}
       onFork={onFork}
+      onEscalate={onEscalate}
       onImageReference={onImageReference}
       onOpenUIAction={onOpenUIAction}
       openuiStates={openuiStates}
@@ -266,6 +271,7 @@ function AssistantBubble({
   onRegenerate,
   onContinue,
   onFork,
+  onEscalate,
   onImageReference,
   onOpenUIAction,
   openuiStates,
@@ -284,6 +290,7 @@ function AssistantBubble({
   onRegenerate?: (id: string) => void;
   onContinue?: (id: string) => void;
   onFork?: (id: string) => void;
+  onEscalate?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   openuiStates?: Map<string, OpenUIFormState>;
@@ -467,6 +474,13 @@ function AssistantBubble({
               label={t("chat.messages.forkFromResponse")}
               onClick={() => onFork(message.id)}
               icon={<GitBranch className="size-3.5" />}
+            />
+          )}
+          {!readOnly && onEscalate && (
+            <ActionButton
+              label={t("chat.messages.escalateToAgent")}
+              onClick={() => onEscalate(message.id)}
+              icon={<Bot className="size-3.5" />}
             />
           )}
           {showStats && stats && <StatsPopover stats={stats} />}
