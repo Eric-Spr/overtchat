@@ -35,6 +35,9 @@ vi.mock("./CodeExecutionFiles", () => ({
   CodeExecutionFiles: ({ files }: { files: CodeExecutionFile[] }) => <figure>{files[0].name}</figure>,
   useSaveFile: () => ({ saving: null, save: mocks.save }),
 }));
+vi.mock("./RichBlocks", () => ({
+  RichBlock: () => null,
+}));
 
 import { CodeBlock } from "./CodeBlock";
 import { MarkdownBody } from "./MarkdownBody";
@@ -71,6 +74,15 @@ const image = (url: string, altText: string) =>
   ({ kind: "image", id: "i", placement: "root", url, altText, title: "", occurrenceId: "o" }) as const;
 const link = (url: string, label: string) =>
   ({ kind: "link", id: "l", placement: "root", url, label, title: "" }) as const;
+const codeBlock = (language: string, code: string, isComplete = true) =>
+  ({ kind: "code", id: "c", placement: "root", language, code, isComplete }) as const;
+
+const verdict = [
+  "title: Ja, einkochen – bis zur Löffelprobe",
+  "tag: 420 → ca. 300 ml",
+  "---",
+  "Die Packung ist auf den Ofen gerechnet.",
+].join("\n");
 
 it("turns a citation into a link that opens its source", () => {
   const props = render(
@@ -122,6 +134,21 @@ it("leaves web images and links to the native renderer", () => {
   const { renderers } = render(<MarkdownBody text="" codeFiles={files} />);
   expect(renderers!.image!(image("https://example.org/a.png", "A"))).toBeUndefined();
   expect(renderers!.link!(link("https://example.org", "site"))).toBeUndefined();
+});
+
+it("draws rich blocks only in a chat reply body", () => {
+  let props = render(<MarkdownBody text="" richBlocks />);
+  expect(props.renderers!.code!(codeBlock("verdict", verdict))).toBeTruthy();
+  expect(props.renderers!.code!(codeBlock("python", "print(1)"))).toBeUndefined();
+  expect(
+    props.renderers!.code!(codeBlock("verdict", "title: half", false)),
+  ).toBeTruthy();
+
+  props = render(<MarkdownBody text="" variant="thinking" richBlocks />);
+  expect(props.renderers!.code?.(codeBlock("verdict", verdict))).toBeUndefined();
+
+  props = render(<MarkdownBody text="" />);
+  expect(props.renderers!.code).toBeUndefined();
 });
 
 it("keeps its handlers when only the text grows, so earlier blocks are not redrawn", () => {
