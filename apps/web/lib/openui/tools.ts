@@ -17,9 +17,51 @@ import chatLibrarySpecJson from "./chat-library-spec.json";
 export const OPENUI_CHAT_LIBRARY_SPEC =
   chatLibrarySpecJson as unknown as LibrarySpec;
 
+// The upstream Layout notes suggest placeholder photos, which models then show
+// in place of the real item. Replace that note with the rule enforced below.
+const UPSTREAM_PLACEHOLDER_IMAGE_NOTE =
+  "- Use real, publicly accessible image URLs (e.g. https://picsum.photos/seed/KEYWORD/800/500). Never hallucinate image URLs.";
+const IMAGE_SOURCE_NOTE =
+  "- Use only image URLs that a tool result in this conversation returned. Never invent image URLs or use placeholder images.";
+
+// Hosts that only serve stand-in pictures. The prompt's example uses
+// example.com, so a model that copies it verbatim is asked to repair.
+const PLACEHOLDER_IMAGE_HOSTS = [
+  "picsum.photos",
+  "placehold.co",
+  "placehold.it",
+  "placeholder.com",
+  "dummyimage.com",
+  "fakeimg.pl",
+  "loremflickr.com",
+  "source.unsplash.com",
+  "example.com",
+  "example.org",
+  "example.net",
+];
+
+const CARD_LIST_EXAMPLE = `Example - collection of items with pictures, one card per item (the image URLs stand in for URLs taken from tool results):
+\`\`\`
+root = Card([header, films, followUps], sources)
+header = CardHeader("Comedies this year", "Sorted by critic score")
+films = CompositeCardBlock([f1, f2])
+f1 = CompositeCardItem("night-shift", h1, [why1, tags1])
+h1 = ImageTextLarge("https://example.com/night-shift.jpg", "Night Shift Heroes poster", "Night Shift Heroes", "2026 · Comedy")
+why1 = Text("text", "Two security guards turn a museum heist into slapstick chaos.")
+tags1 = TagBlock(["Critics 94 %", "In cinemas"])
+f2 = CompositeCardItem("last-picnic", h2, [why2, tags2])
+h2 = ImageTextLarge("https://example.com/last-picnic.jpg", "The Last Picnic poster", "The Last Picnic", "2026 · Comedy")
+why2 = Text("text", "A family reunion where every secret comes out before dessert.")
+tags2 = TagBlock(["Critics 91 %", "Streaming"])
+followUps = FollowUpBlock([q1])
+q1 = FollowUpItem("Where can I stream The Last Picnic?")
+sources = [{title: "Best comedies of the year", sourceName: "Film Review Site", url: "https://example.com/best-comedies"}]
+\`\`\``;
+
 export const OPENUI_TOOL_PROMPT = generateSystemPrompt({
   library: OPENUI_CHAT_LIBRARY_SPEC,
   promptOptions: {
+    examples: [CARD_LIST_EXAMPLE],
     toolCalls: false,
     bindings: true,
     builtinFunctions: false,
@@ -33,9 +75,14 @@ export const OPENUI_TOOL_PROMPT = generateSystemPrompt({
       "Only use components and actions in this library. Query and Mutation are unavailable; use chat tools to obtain data before presentation.",
       "Provide a complete readable equivalent in the text argument, including important values, labels and sources. It is used for copy, speech, search and fallback; do not repeat it as assistant prose.",
       `When using ${OPENUI_PRESENT_TOOL_NAME}, FollowUpBlock clicks, Button @ToAssistant actions, and Form submissions start a new user turn automatically.`,
+      "Keep each item's picture and facts together. For a collection of things with pictures (films, series, books, products, places, recipes), render one card per item: a CompositeCardBlock whose items have an ImageTextLarge header (picture, title, short meta line) and the details in the body (one Text sentence, a TagBlock for short facts such as rating, genre or price), or a VisualCardBlock when one short line per item is enough. Never show those pictures in an ImageGallery or Carousel with the details in a separate Table or list.",
+      "Use Table only for short comparable values: at most 4 columns, every cell a number, date, name or a few words. Put sentences in card bodies, ListItem subtitles or TextContent. Wide tables are cut off on phones.",
+      "Give every SectionItem, TabItem and AccordionItem at least one content component, and define every statement it references. Leave out a section rather than leaving it empty.",
+      "Use only image URLs that a tool result in this conversation returned (search results, fetched pages, uploads). Never invent or guess image URLs and never use placeholder images; without a real picture, choose a component without one.",
+      "When the answer relies on sources, pass them on Card so their links appear under the interface.",
     ],
   },
-});
+}).replace(UPSTREAM_PLACEHOLDER_IMAGE_NOTE, IMAGE_SOURCE_NOTE);
 
 const parser = createParser(OPENUI_CHAT_LIBRARY_SPEC.schema!, "Card");
 
@@ -78,7 +125,106 @@ export function validateOpenUIProgram(ui: unknown): string {
       "Query and Mutation are unavailable in this interface. Obtain data with chat tools first and include it in the UI.",
     );
   }
+  const problems = contentProblems(parsed.root);
+  if (problems.length) {
+    const unresolved = parsed.meta.unresolved.slice(0, 3).join(", ");
+    throw new Error(
+      `Invalid OpenUI program. Fix it and call present_openui again: ${[
+        ...problems.slice(0, 3),
+        ...(unresolved ? [`Define every referenced statement: ${unresolved}.`] : []),
+      ].join(" ")}`,
+    );
+  }
   return code;
+}
+
+type ParsedElement = {
+  type: "element";
+  typeName: string;
+  props: Record<string, unknown>;
+};
+
+function isElement(value: unknown): value is ParsedElement {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { type?: unknown }).type === "element" &&
+    typeof (value as { typeName?: unknown }).typeName === "string"
+  );
+}
+
+const SECTION_TYPES = new Set(["SectionItem", "TabItem", "AccordionItem"]);
+
+/** Where each component keeps the picture it shows. */
+const IMAGE_SOURCES: Record<string, (props: Record<string, unknown>) => unknown[]> = {
+  Image: (props) => [props.src],
+  ImageBlock: (props) => [props.src],
+  ImageText: (props) => [props.src],
+  ImageTextLarge: (props) => [props.src],
+  VisualCardItem: (props) => [props.bgImageSrc],
+  ContextCardItem: (props) => [props.bgImageSrc],
+  ListItem: (props) => [(props.image as { src?: unknown } | undefined)?.src],
+  ImageGallery: (props) =>
+    Array.isArray(props.images)
+      ? props.images.map((image) => (image as { src?: unknown } | null)?.src)
+      : [],
+};
+
+/** A picture the model found, rather than one it made up or a stand-in. */
+export function isUsableImageUrl(src: string): boolean {
+  if (/^\/api\/uploads\/[\w-]+$/.test(src)) return true;
+  let url: URL;
+  try {
+    url = new URL(src);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  const host = url.hostname.toLowerCase();
+  return !PLACEHOLDER_IMAGE_HOSTS.some(
+    (placeholder) => host === placeholder || host.endsWith(`.${placeholder}`),
+  );
+}
+
+/**
+ * Content that parses but renders badly: sections without content and
+ * pictures without a real source. Only literal values are checked; bound or
+ * computed values are left to the renderer.
+ */
+function contentProblems(root: unknown): string[] {
+  const problems: string[] = [];
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 64 || value === null || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (isElement(value)) {
+      const { typeName, props } = value;
+      if (SECTION_TYPES.has(typeName)) {
+        const content = props.content;
+        if (content == null || (Array.isArray(content) && content.length === 0)) {
+          const label =
+            typeof props.trigger === "string" ? props.trigger : typeName;
+          problems.push(
+            `${typeName} "${label}" has no content; give it at least one defined component or remove it.`,
+          );
+        }
+      }
+      for (const src of IMAGE_SOURCES[typeName]?.(props) ?? []) {
+        if (typeof src === "string" && !isUsableImageUrl(src)) {
+          problems.push(
+            `${typeName} uses the image URL "${src.slice(0, 120)}", which is not a real picture from a tool result; use an image URL a tool returned or a component without an image.`,
+          );
+        }
+      }
+      for (const prop of Object.values(props)) visit(prop, depth + 1);
+      return;
+    }
+    for (const prop of Object.values(value)) visit(prop, depth + 1);
+  };
+  visit(root, 0);
+  return problems;
 }
 
 /** A failed presentation must remain visible to the model for a bounded repair. */

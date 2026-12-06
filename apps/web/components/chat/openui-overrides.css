@@ -1,0 +1,35 @@
+/*
+ * Tables on narrow screens. Upstream keeps every cell on one line and widens a
+ * table that does not fit to max-content, so sentences become one long row
+ * that scrolls the first column out of view. Let cells wrap within the card's
+ * width, and keep the first column in place when a table still has to scroll.
+ */
+[data-openui-rendered] .openui-table {
+  /* Overrides the inline max-content width upstream sets on wide tables. */
+  width: 100% !important;
+}
+
+[data-openui-rendered] .openui-table-cell {
+  min-width: 6rem;
+  max-width: 18rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+
+[data-openui-rendered] .openui-table-row > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 10rem;
+  background-color: var(--openui-foreground);
+  box-shadow: inset -1px 0 0 var(--openui-border-default);
+}
+
+/* Even rows are tinted; the sticky cell needs an opaque version of that tint. */
+[data-openui-rendered] .openui-table-row:nth-child(even) > :first-child {
+  background-image: linear-gradient(
+    var(--openui-highlight-subtle),
+    var(--openui-highlight-subtle)
+  );
+}

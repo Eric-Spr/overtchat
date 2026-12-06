@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { openuiChatLibrary } from "@openuidev/react-ui/genui-lib";
-import { createStreamingParser } from "@openuidev/lang-core";
+import { createParser, createStreamingParser } from "@openuidev/lang-core";
 import { ToolLoopAgent, isStepCount } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import {
@@ -32,15 +32,15 @@ describe("OpenUI tool contract", () => {
     countTextTokens("Initialize the chat tokenizer.");
   }, 30_000);
 
-  it("uses the exact renderer spec and keeps the complete prompt under 7300 tokens", () => {
+  it("uses the exact renderer spec and keeps the complete prompt under 7900 tokens", () => {
     expect(OPENUI_CHAT_LIBRARY_SPEC).toEqual(openuiChatLibrary.toSpec());
     expect(OPENUI_TOOL_PROMPT).toContain("@ToAssistant");
     expect(OPENUI_TOOL_PROMPT).toContain("text argument");
     expect(OPENUI_TOOL_PROMPT).toContain("@Reset");
     expect(OPENUI_TOOL_PROMPT).not.toContain("@Count");
-    // Settings quote about 6,800 tokens; update that copy if this range moves.
-    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeGreaterThan(6300);
-    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeLessThan(7300);
+    // Settings quote about 7,400 tokens; update that copy if this range moves.
+    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeGreaterThan(6900);
+    expect(countTextTokens(OPENUI_TOOL_PROMPT)).toBeLessThan(7900);
   });
   it.each([undefined, null, 123, {}, [], true])(
     "safely ignores malformed streamed arguments: %j",
@@ -114,6 +114,93 @@ describe("OpenUI tool contract", () => {
         { toolCallId: "recovered", messages: [], context: {} },
       ),
     ).resolves.toEqual({ displayed: true, text: "Revenue: 42" });
+  });
+  it("guides layout choices and ships an example that parses cleanly", () => {
+    expect(OPENUI_TOOL_PROMPT).toContain("render one card per item");
+    expect(OPENUI_TOOL_PROMPT).toContain("at most 4 columns");
+    expect(OPENUI_TOOL_PROMPT).toContain("Leave out a section rather than leaving it empty");
+    expect(OPENUI_TOOL_PROMPT).toContain(
+      "Use only image URLs that a tool result in this conversation returned.",
+    );
+    expect(OPENUI_TOOL_PROMPT).not.toContain("picsum");
+
+    const example = OPENUI_TOOL_PROMPT.match(
+      /Example - collection of items with pictures[^\n]*\n```\n([\s\S]*?)\n```/,
+    )?.[1];
+    expect(example).toBeDefined();
+    const parsed = createParser(OPENUI_CHAT_LIBRARY_SPEC.schema!, "Card").parse(
+      example!,
+    );
+    expect(parsed.meta).toMatchObject({
+      incomplete: false,
+      errors: [],
+      unresolved: [],
+      orphaned: [],
+    });
+    // Its stand-in pictures are refused, so a copied example gets repaired.
+    expect(() => validateOpenUIProgram(example)).toThrow("not a real picture");
+    const withRealImages = example!.replaceAll(
+      "https://example.com/",
+      "https://images.test/",
+    );
+    expect(validateOpenUIProgram(withRealImages)).toBe(withRealImages);
+  });
+  it.each([
+    [
+      "an empty section",
+      'root = Card([b])\nb = SectionBlock([s1, s2])\ns1 = SectionItem("a", "Loud", [t])\ns2 = SectionItem("b", "Dry", [])\nt = TextContent("Hi")',
+      'SectionItem "Dry" has no content',
+    ],
+    [
+      "a section whose content was never defined",
+      'root = Card([b])\nb = SectionBlock([s1, s2])\ns1 = SectionItem("a", "Loud", [t])\ns2 = SectionItem("b", "Dry", [t2, t3])\nt = TextContent("Hi")',
+      "Define every referenced statement: t2, t3.",
+    ],
+    [
+      "an empty tab",
+      'root = Card([tabs])\ntabs = Tabs([a, b])\na = TabItem("a", "One", [t])\nb = TabItem("b", "Two", [])\nt = TextContent("Hi")',
+      'TabItem "Two" has no content',
+    ],
+  ])("rejects %s", (_, ui, message) => {
+    expect(() => validateOpenUIProgram(ui)).toThrow(message);
+  });
+  it.each([
+    ["Image", (src: string) => `root = Card([Image("Poster", "${src}")])`],
+    ["ImageBlock", (src: string) => `root = Card([ImageBlock("${src}")])`],
+    [
+      "ImageGallery",
+      (src: string) => `root = Card([ImageGallery([{src: "${src}", alt: "Poster"}])])`,
+    ],
+    [
+      "ListItem",
+      (src: string) =>
+        `root = Card([ListBlock([i], "image")])\ni = ListItem("Film", "2026", {src: "${src}", alt: "Poster"})`,
+    ],
+    [
+      "ImageTextLarge",
+      (src: string) =>
+        `root = Card([CompositeCardBlock([c])])\nc = CompositeCardItem("f", h, [Text("text", "Fun")])\nh = ImageTextLarge("${src}", "Poster", "Film")`,
+    ],
+  ])("checks the picture of %s", (_, program) => {
+    for (const src of [
+      "poster.jpg",
+      "/images/poster.jpg",
+      "data:image/png;base64,AAAA",
+      "https://picsum.photos/seed/film/800/500",
+      "https://via.placeholder.com/300",
+      "https://example.com/poster.jpg",
+    ]) {
+      expect(() => validateOpenUIProgram(program(src)), src).toThrow(
+        "not a real picture",
+      );
+    }
+    for (const src of [
+      "https://image.tmdb.org/t/p/w500/poster.jpg",
+      "http://images.test/poster.jpg",
+      "/api/uploads/a1_B-2",
+    ]) {
+      expect(validateOpenUIProgram(program(src)), src).toBe(program(src));
+    }
   });
   it.each(['data = Query("load", {})', 'save = Mutation("save", {})'])(
     "still rejects unsupported data sources: %s",
