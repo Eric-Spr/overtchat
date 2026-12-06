@@ -12,6 +12,11 @@ export const settings: Translation["settings"] = {
         description:
           "Ouvre sans clic la réflexion et les étapes d’outils de chaque réponse.",
       },
+      expandThinking: {
+        title: "Développer les lignes de réflexion",
+        description:
+          "Ouvre aussi par défaut chaque ligne « Réflexion », quand le panneau d’une réponse montre également les étapes d’outils.",
+      },
       messageStats: {
         title: "Statistiques des messages",
         description:
@@ -162,6 +167,8 @@ export const settings: Translation["settings"] = {
       messagesDescription: "Préférences d’affichage pour cet appareil.",
       expandActivityDetail:
         "Ouvre sans toucher la réflexion et les étapes d’outils de chaque réponse.",
+      expandThinkingDetail:
+        "Ouvre aussi par défaut chaque ligne « Réflexion », quand le panneau d’une réponse montre également les étapes d’outils.",
       messageStatsDetail:
         "Nombre de tokens et vitesse de génération sous les réponses.",
       contextMeterDetail:
