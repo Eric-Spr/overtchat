@@ -512,6 +512,7 @@ export const chat: Translation["chat"] = {
   },
   richBlocks: {
     moreSteps_one: "+{{count}} étape supplémentaire",
+    moreSteps_many: "+{{count}} étapes supplémentaires",
     moreSteps_other: "+{{count}} étapes supplémentaires",
   },
   image: {
