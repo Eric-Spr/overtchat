@@ -24,7 +24,6 @@ import {
 } from "react-native";
 import { createEndFollower } from "@/lib/chat/endFollower";
 import { sameMap, sameSet, useStable } from "@/lib/equal";
-import { CHAT_CONTENT_MAX_WIDTH } from "@/lib/layout";
 import { useTheme } from "@/lib/theme";
 import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble, type MessageSpeech } from "./MessageBubble";
@@ -369,12 +368,7 @@ export function MessageList({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: {
-    flex: 1,
-    width: "100%",
-    maxWidth: CHAT_CONTENT_MAX_WIDTH,
-    alignSelf: "center",
-  },
+  scroll: { flex: 1 },
   content: { paddingHorizontal: 16, paddingVertical: 16 },
   messageRow: { marginBottom: 16 },
   contextStatus: {
