@@ -193,7 +193,12 @@ export function MessageList({
   // line into the reply's steps instead of restarting at each.
   const [responseStartedAt, setResponseStartedAt] = useState<number | null>(null);
   useEffect(() => {
-    setResponseStartedAt(streaming ? Date.now() : null);
+    // Record the start once the status change has committed. Setting state
+    // directly in the effect would trigger a cascading render.
+    const timer = setTimeout(() => {
+      setResponseStartedAt(streaming ? Date.now() : null);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [streaming]);
 
   const footer = (
