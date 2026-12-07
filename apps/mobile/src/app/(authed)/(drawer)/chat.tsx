@@ -911,7 +911,11 @@ function ChatSurface({
     const stored = writeAgentDraft(`fork:${draftId}`, session.data?.user.id, {
       message: "",
       images: [],
-      forkContext: { text: context.text, launchConfig: {} },
+      forkContext: {
+        text: context.text,
+        launchConfig: {},
+        ...(context.title ? { title: context.title } : {}),
+      },
     });
     if (!stored) {
       toastError(
