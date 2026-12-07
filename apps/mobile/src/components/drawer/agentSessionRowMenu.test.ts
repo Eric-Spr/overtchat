@@ -62,6 +62,7 @@ function menu(overrides: Partial<AgentSessionRowMenuInput> = {}) {
       onSetRead: vi.fn(),
       onSetPinned: vi.fn(),
       onRename: vi.fn(),
+      onArchive: vi.fn(),
       onOpenWorkspace: vi.fn(),
       ...overrides,
     },
