@@ -39,6 +39,18 @@ it("shows a partial card while the fence is still open", () => {
   expect(readRichBlock("verdict", "", false)).toBeNull();
 });
 
+it("reads a final block without the accessible summary", () => {
+  expect(
+    readRichBlock(
+      "compare",
+      ["unit: €", "lower: better", "## Haushalt", "A: 120", "B: 90 | win"].join(
+        "\n",
+      ),
+      true,
+    ),
+  ).toMatchObject({ language: "compare" });
+});
+
 it("reads each of the other rich blocks", () => {
   expect(
     readRichBlock(

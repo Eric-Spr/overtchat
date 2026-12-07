@@ -114,6 +114,13 @@ describe("compare", () => {
     expect(CompareBlockSchema.safeParse(raw).success).toBe(true);
   });
 
+  it("renders without the accessible summary", () => {
+    const raw = parseCompareRaw(
+      ["unit: €", "## A", "X: 1", "Y: 2 | win"].join("\n"),
+    );
+    expect(CompareBlockSchema.safeParse(raw).success).toBe(true);
+  });
+
   it("accepts higher: better as the other direction", () => {
     const raw = parseCompareRaw(
       ["unit: Punkte", "higher: better", "## A", "X: 1", "Y: 2 | win", "text: t"].join("\n"),

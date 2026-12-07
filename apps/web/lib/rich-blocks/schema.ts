@@ -19,7 +19,8 @@ import {
 // mobile client reads the same raw fields. This module owns the final `zod`
 // validation that decides whether the web renderer shows the real component
 // or falls back to the block's raw text — see
-// `apps/web/components/chat/rich-blocks/RichBlocks.tsx`.
+// `apps/web/components/chat/rich-blocks/RichBlocks.tsx`. `text` is the block's
+// accessible summary; when a model leaves it out the visible card still draws.
 
 export {
   isRichBlockLanguage,
@@ -30,6 +31,7 @@ export {
   parseVerdictRaw,
   RICH_BLOCK_LANGUAGES,
 };
+
 export type {
   CompareRaw,
   RichBlockLanguage,
@@ -64,7 +66,7 @@ export const StatsBlockSchema = z
       )
       .min(2)
       .max(4),
-    text: z.string().trim().min(1),
+    text: z.string().trim().min(1).nullable(),
   })
   .refine((data) => data.items.filter((item) => item.tone === "good").length <= 1, {
     message: "at most one good stat",
@@ -95,7 +97,7 @@ export const CompareBlockSchema = z.object({
   unit: z.string().trim().min(1),
   lowerIsBetter: z.boolean().nullable(),
   groups: z.array(CompareGroupSchema).min(1),
-  text: z.string().trim().min(1),
+  text: z.string().trim().min(1).nullable(),
 });
 export type CompareBlock = z.infer<typeof CompareBlockSchema>;
 
@@ -113,7 +115,7 @@ export const ThresholdBlockSchema = z
     marks: z
       .array(z.object({ value: z.number(), label: z.string().trim().min(1) }))
       .max(4),
-    text: z.string().trim().min(1),
+    text: z.string().trim().min(1).nullable(),
   })
   .refine((data) => data.min < data.max, { message: "min must be below max" })
   .refine((data) => data.at >= data.min && data.at <= data.max, {
@@ -129,6 +131,6 @@ export const StepsBlockSchema = z.object({
   items: z
     .array(z.object({ title: z.string().trim().min(1), description: z.string().trim().nullable() }))
     .min(1),
-  text: z.string().trim().min(1),
+  text: z.string().trim().min(1).nullable(),
 });
 export type StepsBlock = z.infer<typeof StepsBlockSchema>;

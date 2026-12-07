@@ -66,13 +66,15 @@ function validVerdict(raw: VerdictRaw): boolean {
   );
 }
 
+// `text` is the accessible summary. A block that leaves it out still draws:
+// the visible rows already carry the content, and only the screen-reader copy
+// is missing.
 function validStats(raw: StatsRaw): boolean {
   return (
     raw.items.length >= 2 &&
     raw.items.length <= 4 &&
     raw.items.every((item) => filled(item.value) && filled(item.label)) &&
-    raw.items.filter((item) => item.tone === "good").length <= 1 &&
-    filled(raw.text)
+    raw.items.filter((item) => item.tone === "good").length <= 1
   );
 }
 
@@ -86,8 +88,7 @@ function validCompare(raw: CompareRaw): boolean {
         group.rows.length >= 2 &&
         group.rows.every((row) => filled(row.name) && filled(row.value)) &&
         group.rows.filter((row) => row.win).length <= 1,
-    ) &&
-    filled(raw.text)
+    )
   );
 }
 
@@ -103,8 +104,7 @@ function validThreshold(raw: ThresholdRaw): boolean {
     filled(raw.below) &&
     filled(raw.above) &&
     raw.marks.length <= 4 &&
-    raw.marks.every((mark) => Number.isFinite(mark.value) && filled(mark.label)) &&
-    filled(raw.text)
+    raw.marks.every((mark) => Number.isFinite(mark.value) && filled(mark.label))
   );
 }
 
@@ -113,8 +113,7 @@ function validSteps(raw: StepsRaw): boolean {
     Number.isInteger(raw.visible) &&
     raw.visible >= 1 &&
     raw.items.length >= 1 &&
-    raw.items.every((item) => filled(item.title)) &&
-    filled(raw.text)
+    raw.items.every((item) => filled(item.title))
   );
 }
 
