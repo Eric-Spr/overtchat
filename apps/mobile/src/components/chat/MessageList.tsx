@@ -25,7 +25,9 @@ import {
 import { createEndFollower } from "@/lib/chat/endFollower";
 import { sameMap, sameSet, useStable } from "@/lib/equal";
 import { useTheme } from "@/lib/theme";
+import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble, type MessageSpeech } from "./MessageBubble";
+import { ResponseStartContext } from "./ResponseTimer";
 import {
   contextStatusLabel,
   isManualCompactionMessage,
@@ -191,6 +193,18 @@ export function MessageList({
     follower.chatChanged(replyInFlight);
   }, [follower, messages, replyInFlight]);
 
+  // One clock for the whole wait, so its count carries on from the pending
+  // line into the reply's steps instead of restarting at each.
+  const [responseStartedAt, setResponseStartedAt] = useState<number | null>(null);
+  useEffect(() => {
+    // Record the start once the status change has committed. Setting state
+    // directly in the effect would trigger a cascading render.
+    const timer = setTimeout(() => {
+      setResponseStartedAt(streaming ? Date.now() : null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [streaming]);
+
   const footer = (
     <>
       {!error && reconnecting && (
@@ -208,16 +222,13 @@ export function MessageList({
         </View>
       )}
       {!error && !reconnecting && !contextStatus && status === "submitted" && lastIsUser && (
-        <Text
+        <View
+          accessible
           accessibilityLabel={t("chat.messages.assistantResponding")}
           accessibilityLiveRegion="polite"
-          style={[
-            styles.pending,
-            { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
-          ]}
         >
-          …
-        </Text>
+          <ResponsePending />
+        </View>
       )}
       {error && <ErrorNotice message={error} fallback={t("chat.errors.responseFailed")} action={onReconnect ? { label: t("chat.messages.reconnect"), onPress: onReconnect } : undefined} />}
 
@@ -225,11 +236,12 @@ export function MessageList({
   );
 
   return (
-    <View
-      style={styles.root}
-      onLayout={(event) => follower.viewportResized(event.nativeEvent.layout.height)}
-      onTouchStart={follower.touched}
-    >
+    <ResponseStartContext.Provider value={responseStartedAt}>
+      <View
+        style={styles.root}
+        onLayout={(event) => follower.viewportResized(event.nativeEvent.layout.height)}
+        onTouchStart={follower.touched}
+      >
       <FlashList
         ref={listRef}
         data={messages}
@@ -347,6 +359,7 @@ export function MessageList({
         </View>
       )}
     </View>
+    </ResponseStartContext.Provider>
   );
 }
 
@@ -361,7 +374,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 8,
   },
-  pending: { fontSize: 18, paddingVertical: 4 },
   reconnecting: { fontSize: 12 },
   scrollToBottomContainer: {
     position: "absolute",
