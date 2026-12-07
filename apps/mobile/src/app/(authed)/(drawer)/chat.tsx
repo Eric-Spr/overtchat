@@ -243,11 +243,12 @@ function ChatSurface({
     isPending: modelsPending,
     error: modelsError,
   } = useModelConfigs();
+  const [hasSavedHistory, setHasSavedHistory] = useState(!isNew);
   const {
     data: savedHistory,
     refreshing: refreshingMessages,
     refresh: refreshMessages,
-  } = useChatMessages(isNew ? null : chatId);
+  } = useChatMessages(hasSavedHistory ? chatId : null);
   // A reply that finishes here is stamped with the clock so its time shows at
   // once; the saved time replaces the stamp when the history reloads.
   const [finishedTimes, setFinishedTimes] = useState<Record<string, number>>({});
@@ -350,7 +351,7 @@ function ChatSurface({
         ),
       );
     },
-    onFinish: ({ message, isAbort }) => {
+    onFinish: ({ message, isAbort, isError, isDisconnect }) => {
       setMessages((current) =>
         current.filter(
           (m) =>
@@ -366,7 +367,10 @@ function ChatSurface({
         void qc.invalidateQueries({ queryKey: queryKeys.personalization() });
       }
       if (isAbort) return;
-      setFinishedTimes((times) => ({ ...times, [message.id]: Date.now() }));
+      if (!isError && !isDisconnect) {
+        setHasSavedHistory(true);
+        setFinishedTimes((times) => ({ ...times, [message.id]: Date.now() }));
+      }
       setChatPersisted(true);
       void qc.invalidateQueries({ queryKey: queryKeys.chats() });
       void qc.invalidateQueries({ queryKey: queryKeys.chatMessages(chatId) });
@@ -375,6 +379,7 @@ function ChatSurface({
   });
 
   const handleGenerationSettled = useCallback(() => {
+    setHasSavedHistory(true);
     setChatPersisted(true);
     void qc.invalidateQueries({ queryKey: queryKeys.chats() });
     void qc.invalidateQueries({ queryKey: queryKeys.chatMessages(chatId) });
