@@ -9,7 +9,11 @@ export const settings: Translation["settings"] = {
       description: "选择对话中显示哪些信息。",
       expandActivity: {
         title: "展开思考和工具",
-        description: "自动展开每条回复的思考过程和工具步骤，无需点击。",
+        description: "自动展开每条回复的活动面板，无需点击。",
+      },
+      expandThinking: {
+        title: "展开思考条目",
+        description: "当面板同时显示工具步骤时，默认展开每条“思考”条目。",
       },
       messageStats: {
         title: "消息统计",
@@ -146,7 +150,8 @@ export const settings: Translation["settings"] = {
     },
     chat: {
       messagesDescription: "此设备的显示偏好设置。",
-      expandActivityDetail: "自动展开每条回复的思考过程和工具步骤，无需轻点。",
+      expandActivityDetail: "自动展开每条回复的活动面板，无需轻点。",
+      expandThinkingDetail: "当面板同时显示工具步骤时，默认展开每条“思考”条目。",
       messageStatsDetail: "在回复下方显示日期和时间、token 数量和生成速度。",
       contextMeterDetail: "在对话顶栏显示上下文窗口环形指示器。",
       sessionCostDetail: "在有定价信息时，在用量详情中显示已记录费用。",

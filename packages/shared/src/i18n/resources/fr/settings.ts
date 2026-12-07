@@ -161,7 +161,9 @@ export const settings: Translation["settings"] = {
     chat: {
       messagesDescription: "Préférences d’affichage pour cet appareil.",
       expandActivityDetail:
-        "Ouvre sans toucher la réflexion et les étapes d’outils de chaque réponse.",
+        "Ouvre sans toucher le panneau d’activité de chaque réponse.",
+      expandThinkingDetail:
+        "Ouvre aussi chaque ligne « Pensée » par défaut, lorsque le panneau d’une réponse affiche également des étapes d’outils.",
       messageStatsDetail:
         "Date et heure, nombre de tokens et vitesse de génération sous les réponses.",
       contextMeterDetail:

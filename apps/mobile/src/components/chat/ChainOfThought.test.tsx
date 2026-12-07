@@ -34,7 +34,10 @@ vi.mock("../CalendarLogo", () => ({
 }));
 vi.mock("@/lib/api", () => ({ getApiBase: () => "https://server.test" }));
 vi.mock("@/lib/auth/useAuthCookie", () => ({ useAuthCookie: () => null }));
-const chatPreferences = vi.hoisted(() => ({ expandActivity: false }));
+const chatPreferences = vi.hoisted(() => ({
+  expandActivity: false,
+  expandThinking: false,
+}));
 vi.mock("@/lib/chatPreferences", () => ({
   useChatPreferences: () => chatPreferences,
 }));
@@ -132,6 +135,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
   chatPreferences.expandActivity = false;
+  chatPreferences.expandThinking = false;
 });
 
 const search: SearchFilesPart = {
@@ -542,17 +546,31 @@ it("drops empty thinking from the steps", async () => {
   expect(container.textContent).not.toContain("Thought");
 });
 
-it("opens every step when the device asks for it", async () => {
+it("opens the panel without a tap, but keeps thought rows collapsed", async () => {
   chatPreferences.expandActivity = true;
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thought, search]} active={false} />);
+  });
+  expect(container.textContent).toContain("zebra protocol");
+  expect(container.textContent).not.toContain("The report is long, so search it first.");
+
+  // A tap still closes the panel.
+  await act(async () => buttons()[0].click());
+  expect(container.textContent).not.toContain("zebra protocol");
+});
+
+it("also expands thought rows when the device asks for both", async () => {
+  chatPreferences.expandActivity = true;
+  chatPreferences.expandThinking = true;
   await act(async () => {
     root.render(<ChainOfThought parts={[thought, search]} active={false} />);
   });
   expect(container.textContent).toContain("The report is long, so search it first.");
   expect(container.textContent).toContain("zebra protocol");
 
-  // A tap still closes it.
-  await act(async () => buttons()[0].click());
-  expect(container.textContent).not.toContain("zebra protocol");
+  // A tap still closes the thought row.
+  await act(async () => buttons().find((b) => b.textContent?.startsWith("Thought"))!.click());
+  expect(container.textContent).not.toContain("The report is long, so search it first.");
 });
 
 it("shows the pending status line with nothing to open", async () => {

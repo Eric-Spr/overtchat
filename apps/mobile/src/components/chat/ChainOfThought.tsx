@@ -131,7 +131,7 @@ function ChainOfThoughtView({
 }) {
   const { colors, fonts } = useTheme();
   const { t } = useTranslation();
-  const { expandActivity } = useChatPreferences();
+  const { expandActivity, expandThinking } = useChatPreferences();
   // A tap wins; until then the device preference decides, live.
   const [toggled, setToggled] = useLayoutState<boolean | null>(null);
   const open = toggled ?? expandActivity;
@@ -242,7 +242,7 @@ function ChainOfThoughtView({
               part={part}
               isLast={i === steps.length - 1}
               collapseThoughts={collapseThoughts}
-              expandByDefault={expandActivity}
+              expandByDefault={expandThinking}
             />
           ))}
         </View>
