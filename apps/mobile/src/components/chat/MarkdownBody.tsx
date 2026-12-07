@@ -3,10 +3,12 @@ import { Linking, Text } from "react-native";
 import {
   EnrichedMarkdownText,
   type LinkPressEvent,
+  type MarkdownCodeBlock,
   type MarkdownRenderers,
   type MarkdownStyle,
 } from "react-native-enriched-markdown";
 import { codeFileLinkName, type CodeExecutionFile } from "@overtchat/shared";
+import { readRichBlock } from "@/lib/chat/rich-blocks";
 import { useTheme } from "@/lib/theme";
 import {
   applyCitationsToMarkdown,
@@ -17,6 +19,7 @@ import {
 import { separateFileLinks } from "@/lib/chat/code-file-links";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
+import { RichBlock } from "./RichBlocks";
 
 const NO_FILES: ReadonlyMap<string, CodeExecutionFile> = new Map();
 // A single newline in a reply is a line break. `$...$` and `$$...$$` are math;
@@ -42,6 +45,7 @@ export const MarkdownBody = memo(function MarkdownBody({
   codeFiles = NO_FILES,
   streaming = false,
   math = true,
+  richBlocks = false,
 }: {
   text: string;
   variant?: Variant;
@@ -52,6 +56,8 @@ export const MarkdownBody = memo(function MarkdownBody({
   streaming?: boolean;
   /** Read `$...$` and `$$...$$` as formulas. Thinking text never does. */
   math?: boolean;
+  /** Draw chat Rich Blocks (`verdict`, `stats`, …); documents keep raw code. */
+  richBlocks?: boolean;
 }) {
   const { colors, fonts, radii, scheme } = useTheme();
   const { save } = useSaveFile();
@@ -104,8 +110,22 @@ export const MarkdownBody = memo(function MarkdownBody({
     return {
       image: ({ url, altText }) => fileBlock(url, altText),
       link: ({ url, label }) => fileBlock(url, label),
+      // Rich Blocks answer a chat message, so thinking, documents and agent
+      // transcripts keep their fenced code. A block we cannot parse also keeps
+      // the native code block.
+      code:
+        richBlocks && variant === "body"
+          ? (block: MarkdownCodeBlock) => {
+              const rich = readRichBlock(
+                block.language,
+                block.code,
+                block.isComplete,
+              );
+              return rich ? <RichBlock block={rich} /> : undefined;
+            }
+          : undefined,
     };
-  }, [codeFiles, missingStyle]);
+  }, [codeFiles, missingStyle, richBlocks, variant]);
 
   return (
     <EnrichedMarkdownText
