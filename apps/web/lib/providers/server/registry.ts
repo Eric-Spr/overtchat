@@ -82,6 +82,14 @@ export function createConfiguredLanguageModel(
     ...(resolved.defaultProviderOptions ?? {}),
     ...(config.providerOptions ?? {}),
   };
+  // Provider packages used to drop options they could not use. A single
+  // mistyped saved value must not fail the whole request, so drop it here.
+  if (
+    "reasoning_effort" in configuredOptions &&
+    typeof configuredOptions.reasoning_effort !== "string"
+  ) {
+    delete configuredOptions.reasoning_effort;
+  }
   const options = resolved.transformProviderOptions
     ? resolved.transformProviderOptions(configuredOptions)
     : configuredOptions;

@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@overtchat/agent-bridge": "*",
-    "ai": "^7.0.84",
+    "ai": "^7.1.1",
     "i18next": "^27.2.9"
   },
   "devDependencies": {

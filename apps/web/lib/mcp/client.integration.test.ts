@@ -79,7 +79,8 @@ describe("MCP STDIO integration", () => {
       client = await createConfiguredMcpClient({
         transport: "stdio",
         command: process.execPath,
-        args: ["-e", MODERN_MCP_FIXTURE],
+        // Newer @ai-sdk/mcp rejects line breaks in Windows command arguments.
+        args: ["-e", MODERN_MCP_FIXTURE.replace(/\s*\n\s*/g, " ")],
         env: {},
         envPassthrough: [],
       });

@@ -129,7 +129,8 @@ describe("tool inputs", () => {
       | "gmail_send"
       | "gmail_create_draft",
   ) =>
-    tools.createGmailTools("ada", { compose: true, send: true })[name]!.inputSchema as {
+    // AI SDK 7.1 types a tool input as a Zod-or-JSON union; these tools use Zod.
+    tools.createGmailTools("ada", { compose: true, send: true })[name]!.inputSchema as unknown as {
       safeParse: (value: unknown) => { success: boolean };
     };
 

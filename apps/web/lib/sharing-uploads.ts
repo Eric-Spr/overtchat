@@ -340,7 +340,7 @@ export function mapUploadReferences(
                 },
               }
             : {}),
-          ...(part.rawInput?.ui
+          ...(typeof part.rawInput === "object" && part.rawInput?.ui
             ? {
                 rawInput: {
                   ...part.rawInput,
