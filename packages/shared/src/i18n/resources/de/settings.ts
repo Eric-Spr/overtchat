@@ -9,11 +9,6 @@ export const settings = {
         title: "Reasoning und Werkzeugaufrufe ausklappen",
         description: "Zeige bei jeder Antwort automatisch das Reasoning und die Werkzeugaufrufe an.",
       },
-      expandThinking: {
-        title: "Denkzeilen ausklappen",
-        description:
-          "Öffne jede „Gedanke“-Zeile standardmäßig, wenn die Antwort zusätzlich Werkzeugschritte zeigt.",
-      },
       messageStats: {
         title: "Nachrichtenstatistik",
         description:
@@ -75,9 +70,9 @@ export const settings = {
     },
     system: {
       title: "Systembenachrichtigungen",
-      description: "Wird angezeigt, während das Fenster im Hintergrund ist.",
+      description: "Werden angezeigt, während das Fenster im Hintergrund ist.",
       descriptionWithAgents:
-        "Wird angezeigt, während das Fenster im Hintergrund ist. Im Vordergrund erscheinen Agentenhinweise stattdessen in der Ecke.",
+        "Werden angezeigt, während das Fenster im Hintergrund ist. Im Vordergrund erscheinen Agentenhinweise stattdessen in der Ecke.",
       unsupported:
         "Systembenachrichtigungen benötigen einen unterstützten Browser über HTTPS oder die Desktop-App.",
       blocked:
@@ -137,7 +132,7 @@ export const settings = {
       agentConnections: "Agentenverbindungen",
       appGroup: "App",
       server: "Server",
-      about: "Über",
+      about: "Über OvertChat",
       signOutFailed: "Abmelden fehlgeschlagen.",
     },
     about: {
@@ -161,8 +156,6 @@ export const settings = {
       messagesDescription: "Anzeigeeinstellungen für dieses Gerät.",
       expandActivityDetail:
         "Zeige bei jeder Antwort automatisch das Reasoning und die Werkzeugaufrufe an.",
-      expandThinkingDetail:
-        "Öffne jede „Gedanke“-Zeile standardmäßig, wenn die Antwort zusätzlich Werkzeugschritte zeigt.",
       messageStatsDetail:
         "Datum und Uhrzeit, Token-Zahlen und Generierungsgeschwindigkeit unter Antworten.",
       contextMeterDetail: "Ring für das Kontextfenster in der Chat-Kopfzeile.",
@@ -179,18 +172,18 @@ export const settings = {
         "Wenn ein Agent eine Genehmigung oder Antwort braucht, fertig wird oder fehlschlägt.",
       signInRequestsTitle: "Anmeldeanfragen",
       signInRequestsDetail:
-        "Genehmige Anmeldungen bei deinem Konto von diesem Telefon aus, statt einen Code einzugeben.",
+        "Bestätige Anmeldungen bei deinem Konto auf diesem Smartphone, statt einen Code einzugeben.",
       privacyTitle: "Datenschutz",
       showPreviewsTitle: "Vorschauen anzeigen",
       showPreviewsDetail:
         "Chat-Titel und -Text, Agentensitzungsnamen, was Agenten fragen oder antworten sowie den Browser oder die App, die sich anmeldet, einbeziehen. Vorschauen laufen über Expo und Apple oder Google und können auf deinem Sperrbildschirm erscheinen.",
-      phoneSettingsTitle: "Benachrichtigungseinstellungen des Telefons",
+      phoneSettingsTitle: "Benachrichtigungseinstellungen des Smartphones",
       phoneSettingsDetail: "Berechtigung, Töne und Sichtbarkeit auf dem Sperrbildschirm",
       securityTitle: "Sicherheit",
     },
     appearance: {
-      searchFont: "Schriftart der Oberfläche durchsuchen",
-      searchLanguage: "Sprache durchsuchen",
+      searchFont: "Schriftart suchen",
+      searchLanguage: "Sprache suchen",
     },
   },
 } as const;
