@@ -253,6 +253,7 @@ export const chat: Translation["chat"] = {
       messages_other: "{{count}} messages",
       tokensBeforeAfter: "{{before}} tokens → {{after}} tokens",
       tokensAfter: "{{after}} tokens",
+      tokensUnit: "tokens",
       reduction: "−{{percent}} %",
       contextBudget: "Budget de contexte {{used}} / {{budget}} tokens",
       summary: "Résumé",

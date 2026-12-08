@@ -231,6 +231,7 @@ export const chat: Translation["chat"] = {
       messages_other: "{{count}} 条消息",
       tokensBeforeAfter: "{{before}} 个 token → {{after}} 个 token",
       tokensAfter: "{{after}} 个 token",
+      tokensUnit: "个 token",
       reduction: "−{{percent}}%",
       contextBudget: "上下文预算 {{used}} / {{budget}} 个 token",
       summary: "摘要",

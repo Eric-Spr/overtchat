@@ -234,6 +234,7 @@ export const chat = {
       messages_other: "{{count}} messages",
       tokensBeforeAfter: "{{before}} tokens → {{after}} tokens",
       tokensAfter: "{{after}} tokens",
+      tokensUnit: "tokens",
       reduction: "−{{percent}}%",
       contextBudget: "Context budget {{used}} / {{budget}} tokens",
       summary: "Summary",
