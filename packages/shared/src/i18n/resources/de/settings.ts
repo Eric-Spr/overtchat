@@ -9,6 +9,11 @@ export const settings = {
         title: "Reasoning und Werkzeugaufrufe ausklappen",
         description: "Zeige bei jeder Antwort automatisch das Reasoning und die Werkzeugaufrufe an.",
       },
+      expandThinking: {
+        title: "Denkzeilen ausklappen",
+        description:
+          "Öffne jede „Gedanke“-Zeile standardmäßig, wenn die Antwort zusätzlich Werkzeugschritte zeigt.",
+      },
       messageStats: {
         title: "Nachrichtenstatistik",
         description:
@@ -156,6 +161,8 @@ export const settings = {
       messagesDescription: "Anzeigeeinstellungen für dieses Gerät.",
       expandActivityDetail:
         "Zeige bei jeder Antwort automatisch das Reasoning und die Werkzeugaufrufe an.",
+      expandThinkingDetail:
+        "Öffne jede „Gedanke“-Zeile standardmäßig, wenn die Antwort zusätzlich Werkzeugschritte zeigt.",
       messageStatsDetail:
         "Datum und Uhrzeit, Token-Zahlen und Generierungsgeschwindigkeit unter Antworten.",
       contextMeterDetail: "Ring für das Kontextfenster in der Chat-Kopfzeile.",
