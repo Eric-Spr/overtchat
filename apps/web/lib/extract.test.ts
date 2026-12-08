@@ -195,11 +195,11 @@ describe("extractFile (PPTX)", () => {
     ).rejects.toThrow("No slides found in PPTX.");
   });
 
-  it("rejects a presentation without readable text", async () => {
+  it("accepts a presentation without text for preview and editing", async () => {
     const buffer = presentation({ "slide1.xml": slideXml(" ") });
     await expect(
       extractFile({ buffer, filename: "empty.pptx", mediaType: PPTX_TYPE }),
-    ).rejects.toThrow("No text extracted from PPTX.");
+    ).resolves.toMatchObject({ category: "document", mediaType: PPTX_TYPE, text: "" });
   });
 
   it("rejects a corrupt archive", async () => {

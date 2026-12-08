@@ -364,7 +364,8 @@ async function readPptx(buffer: Buffer): Promise<string> {
     const body = slideText(await readPptxXml(buffer, entry));
     if (body) slides.push(`# Slide ${index + 1}\n${body}`);
   }
-  if (!slides.length) throw new ExtractionError("No text extracted from PPTX.");
+  if (!seen.size) throw new ExtractionError("No slides found in PPTX.");
+  // Image-only decks still need their original bytes for preview and editing.
   return slides.join("\n\n");
 }
 
