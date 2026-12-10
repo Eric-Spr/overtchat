@@ -288,22 +288,6 @@ export function GeneralForm() {
         </SettingsRow>
 
         <SettingsRow
-          title={t("settings.general.messages.expandThinking.title")}
-          description={t("settings.general.messages.expandThinking.description")}
-          htmlFor="expand-thinking"
-          align="center"
-          controlAlign="end"
-          layout="toggle"
-        >
-          <Switch
-            id="expand-thinking"
-            checked={expandThinking}
-            onCheckedChange={(next) => setExpandThinking(next)}
-            aria-label={t("settings.general.messages.expandThinking.title")}
-          />
-        </SettingsRow>
-
-        <SettingsRow
           title={t("settings.general.messages.messageStats.title")}
           description={t("settings.general.messages.messageStats.description")}
           htmlFor="message-stats"
