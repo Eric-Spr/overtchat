@@ -7,10 +7,20 @@ export const settings: Translation["settings"] = {
     messages: {
       title: "Messages",
       description: "Choisissez les détails qui apparaissent dans vos chats.",
-      expandActivity: {
-        title: "Montrer la réflexion et les outils",
+      activityPanel: {
+        title: "Fil d’activité",
         description:
-          "Ouvre sans clic la réflexion et les étapes d’outils de chaque réponse.",
+          "Quand les étapes d’outils et de recherche d’une réponse s’ouvrent.",
+        options: {
+          never: "Sur clic",
+          live: "Pendant la réponse",
+          always: "Toujours ouvert",
+        },
+      },
+      expandThinking: {
+        title: "Développer le texte de réflexion",
+        description:
+          "Affiche le texte de réflexion complet au lieu d’un aperçu sur une ligne. Chaque pensée reste accessible au clic.",
       },
       expandThinking: {
         title: "Développer les lignes de réflexion",
@@ -165,10 +175,10 @@ export const settings: Translation["settings"] = {
     },
     chat: {
       messagesDescription: "Préférences d’affichage pour cet appareil.",
-      expandActivityDetail:
-        "Ouvre sans toucher le panneau d’activité de chaque réponse.",
+      activityPanelDetail:
+        "Ouvre le fil uniquement sur clic, pendant la réponse ou toujours.",
       expandThinkingDetail:
-        "Ouvre aussi par défaut chaque ligne « Réflexion », quand le panneau d’une réponse montre également les étapes d’outils.",
+        "Affiche le texte de réflexion complet au lieu d’une ligne ; touche une pensée pour l’ouvrir.",>>>>>>> feat/live-activity-timeline
       messageStatsDetail:
         "Date et heure, nombre de tokens et vitesse de génération sous les réponses.",
       contextMeterDetail:

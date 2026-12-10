@@ -432,6 +432,7 @@ function AssistantBubble({
                   seg.parts as Parameters<typeof ChainOfThought>[0]["parts"]
                 }
                 active={active}
+                streaming={streaming}
               />
             );
           });

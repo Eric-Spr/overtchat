@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from "react";
 import * as SecureStore from "expo-secure-store";
+/** When a reply's activity panel opens. */
+export type ActivityPanelPreference = "never" | "live" | "always";
 export type ChatPreferences = {
   messageStats: boolean;
   contextMeter: boolean;
   sessionCost: boolean;
-  /** Open each reply's activity panel without a tap. */
-  expandActivity: boolean;
-  /** Also open each "Thought" row by default, when a panel groups thinking with tool steps. */
+  activityPanel: ActivityPanelPreference;
+  /** Show the text of each visible thought by default. */>>>>>>> feat/live-activity-timeline
   expandThinking: boolean;
 };
 const KEY = "overtchat.chatDisplay";
@@ -14,12 +15,25 @@ const defaults: ChatPreferences = {
   messageStats: false,
   contextMeter: true,
   sessionCost: true,
-  expandActivity: false,
+  activityPanel: "live",>>>>>>> feat/live-activity-timeline
   expandThinking: false,
 };
+function readActivityPanel(
+  saved: Record<string, unknown>,
+): ActivityPanelPreference | null {
+  const value = saved.activityPanel;
+  if (value === "never" || value === "live" || value === "always") return value;
+  // The old two-state setting: true meant the panel stayed open by default.
+  if (saved.expandActivity === true) return "always";
+  if (saved.expandActivity === false) return "never";
+  return null;
+}
 function read(): ChatPreferences {
   try {
-    const saved = JSON.parse(SecureStore.getItem(KEY) ?? "{}");
+    const saved = JSON.parse(SecureStore.getItem(KEY) ?? "{}") as Record<
+      string,
+      unknown
+    >;
     return {
       messageStats:
         typeof saved.messageStats === "boolean"
@@ -33,10 +47,7 @@ function read(): ChatPreferences {
         typeof saved.sessionCost === "boolean"
           ? saved.sessionCost
           : defaults.sessionCost,
-      expandActivity:
-        typeof saved.expandActivity === "boolean"
-          ? saved.expandActivity
-          : defaults.expandActivity,
+      activityPanel: readActivityPanel(saved) ?? defaults.activityPanel,>>>>>>> feat/live-activity-timeline
       expandThinking:
         typeof saved.expandThinking === "boolean"
           ? saved.expandThinking
