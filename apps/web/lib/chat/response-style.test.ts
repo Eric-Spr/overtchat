@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
+import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME } from "@overtchat/shared";
 import {
   CHAT_RESPONSE_PROFILES,
   VOICE_RESPONSE_STYLE_V1,
@@ -85,5 +86,28 @@ describe("per-turn response presentation", () => {
       metadata: { responseStyle: "voice-v0", responseProfile: "unknown-v1" },
     };
     expect(withResponseStyle([historical])[0]).toBe(historical);
+  });
+});
+
+describe("content routing in the profiles", () => {
+  const text = (profile: (typeof CHAT_RESPONSE_PROFILES)[number]) =>
+    (withResponseStyle([withTurnResponseStyle(user(profile), "text", profile)])[0]?.parts.at(-1) as { text: string }).text;
+
+  it("names the real tools and only offers them conditionally", () => {
+    for (const profile of ["auto", "visual"] as const) {
+      expect(text(profile)).toContain(OPENUI_PRESENT_TOOL_NAME);
+      expect(text(profile)).toContain(CREATE_DOCUMENT_TOOL_NAME);
+      expect(text(profile)).toContain("only if that tool is offered");
+      expect(text(profile)).toContain("What the user explicitly asks for always wins");
+    }
+  });
+
+  it("keeps plain comparisons in Markdown tables", () => {
+    expect(text("auto")).toContain("even when present_openui is offered");
+  });
+
+  it("keeps brief and technical away from interactive UI unless asked", () => {
+    expect(text("brief")).toContain(`do not call ${OPENUI_PRESENT_TOOL_NAME}`);
+    expect(text("technical")).toContain(`do not call ${OPENUI_PRESENT_TOOL_NAME}`);
   });
 });

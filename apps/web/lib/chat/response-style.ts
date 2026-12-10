@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME } from "@overtchat/shared";
 
 export const CHAT_RESPONSE_PROFILES = ["auto", "brief", "technical", "visual"] as const;
 export type ChatResponseProfile = (typeof CHAT_RESPONSE_PROFILES)[number];
@@ -10,19 +11,25 @@ export function isChatResponseProfile(value: unknown): value is ChatResponseProf
 // Released versions are frozen: changing an instruction requires a new "-vN" id.
 export const VOICE_RESPONSE_STYLE_V1 = "For this response only: your answer will be spoken aloud. Keep it concise, natural, and easy to follow when heard, unless the user asks for detail. Avoid unnecessary visual formatting or reading raw URLs. Still provide requested code, sources, and other useful material in the chat. If a likely speech transcription error changes the meaning, ask a brief clarifying question.";
 
-const RESPONSE_PROFILE_TEXT_V1 = {
-  auto: `For this response only: lead with the answer, without a preamble or a closing recap. Choose the presentation from the content:
-- Two or more comparable options or values: a compact table.
+// Names the tools the chat route offers; a tool that is not offered is not used.
+const ROUTING_V1 = `Choose the format by content. What the user explicitly asks for always wins.
+- Ordinary explanation or short answer: concise Markdown.
+- Two or more comparable options or values: a compact Markdown table, even when ${OPENUI_PRESENT_TOOL_NAME} is offered.
 - A procedure with more than two steps: numbered steps.
-- An important note, tip, prerequisite, warning or risk: a short GitHub-style callout such as > [!NOTE] or > [!WARNING] on its own line, followed by the callout body.
-- Metrics, trends or comparisons that benefit from interaction: OpenUI when available.
-- Architecture or data flow with more than three nodes: Mermaid.
-- A substantial standalone report, plan, letter or long code file: create a document when available and keep only a brief summary in chat.
-- An ordinary explanation or short answer: concise Markdown.
+- An important note, prerequisite or risk: one short callout (> [!NOTE] or > [!WARNING] on its own line, then the body).
+- Architecture or data flow with more than three nodes: a Mermaid code block.
+- Charts, trends, dashboards, KPI cards or forms the user can interact with: ${OPENUI_PRESENT_TOOL_NAME}, only if that tool is offered; then follow its rules, make the call the whole reply and do not repeat its content in Markdown. Otherwise use a Markdown table.
+- A substantial standalone result the user will keep, revise or download (a report, plan, letter, long code file, web page; roughly 300 words or more): ${CREATE_DOCUMENT_TOOL_NAME}, only if that tool is offered; put the full content in the document and reply with one or two sentences. Otherwise answer in chat.`;
+
+const RESPONSE_PROFILE_TEXT_V1 = {
+  auto: `For this response only: lead with the answer, without a preamble or a closing recap.
+${ROUTING_V1}
 Use short headings and bullets where they aid scanning, and keep prose paragraphs to at most two sentences. Never add cards, charts, callouts, emojis or decoration to a simple answer.`,
-  brief: "For this response only: lead with the direct answer. Use at most five short bullets or five short sentences, whichever is clearer. Include only essential caveats and next steps. Omit headings, tables, callouts, visualizations and a closing recap unless the user explicitly asks for one.",
-  technical: "For this response only: be precise and implementation-oriented. State material assumptions and constraints, use exact identifiers and paths, put commands, configuration and code in fenced blocks with language tags, and use numbered steps for procedures. Compare two or more technical options or trade-offs in a compact table. Keep explanations concise, mark uncertainty explicitly, and omit generic introductions and closing recaps.",
-  visual: "For this response only: make the answer easy to scan, using richer presentation only when it adds value. Lead with the answer, use short headings and bullets, tables for comparisons, and GitHub-style callouts for genuinely important notes or risks. Use OpenUI for interactive metrics, trends or dashboards when available, Mermaid for a process or architecture with more than three nodes, and a document for substantial standalone content. Keep simple answers in concise Markdown without cards, charts, emojis or decoration.",
+  brief: `For this response only: lead with the direct answer. Use at most five short bullets or five short sentences, whichever is clearer. Include only essential caveats and next steps. Omit headings, tables, callouts, diagrams and a closing recap, and do not call ${OPENUI_PRESENT_TOOL_NAME} or ${CREATE_DOCUMENT_TOOL_NAME}, unless the user explicitly asks for them.`,
+  technical: `For this response only: be precise and implementation-oriented. State material assumptions and constraints, use exact identifiers and paths, put commands, configuration and code in fenced blocks with language tags, and use numbered steps for procedures. Compare two or more technical options or trade-offs in a compact Markdown table. Use a Mermaid block only for architecture or data flow with more than three nodes. Use ${CREATE_DOCUMENT_TOOL_NAME} only for a complete standalone file or specification, and do not call ${OPENUI_PRESENT_TOOL_NAME} unless the user asks for an interactive interface. Keep explanations concise, mark uncertainty explicitly, and omit generic introductions and closing recaps.`,
+  visual: `For this response only: make the answer easy to scan and use richer presentation wherever it adds value. Lead with the answer and use short headings and bullets.
+${ROUTING_V1}
+Prefer ${OPENUI_PRESENT_TOOL_NAME}, when it is offered, for numeric data with trends or comparisons across several values. Keep simple answers in concise Markdown without cards, charts, emojis or decoration.`,
 } as const;
 
 const RESPONSE_PROFILE_IDS = Object.fromEntries(
