@@ -246,6 +246,7 @@ function MessageBubbleView({
                 sourceLookup={sourceLookup}
                 codeFiles={codeFiles ?? ownFiles}
                 streaming={streaming && isLast}
+                richBlocks
               />
             );
           }

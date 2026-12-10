@@ -7,6 +7,7 @@
 //
 // Web and mobile share the grammar here; each client owns its presentation.
 
+const VERDICT_SEPARATOR = /^(?:-{1,}|[–—]+)$/;
 const FIELD_LINE = /^([a-zA-Z]+):\s*(.*)$/;
 
 function splitLines(code: string): string[] {
@@ -59,7 +60,8 @@ export interface VerdictRaw {
 
 export function parseVerdictRaw(code: string): VerdictRaw {
   const lines = splitLines(code);
-  const separator = lines.findIndex((line) => line.trim() === "---");
+  // Models often write a shorter or typographic rule than the three hyphens.
+  const separator = lines.findIndex((line) => VERDICT_SEPARATOR.test(line.trim()));
   const fieldLines = separator === -1 ? lines : lines.slice(0, separator);
   const fields = collectSimpleFields(fieldLines);
   const body = separator === -1 ? "" : lines.slice(separator + 1).join("\n").trim();

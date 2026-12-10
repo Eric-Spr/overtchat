@@ -198,6 +198,15 @@ it("draws rich blocks only in a chat reply body", () => {
     props.renderers!.code!(codeBlock("verdict", "title: half", false)),
   ).toBeTruthy();
 
+  // Chat replies use the selectable variant; they draw blocks and still copy prose.
+  props = render(<MarkdownBody text="" variant="reply" richBlocks />);
+  expect(props.renderers!.code!(codeBlock("verdict", verdict))).toBeTruthy();
+  expect(props.renderers!.code!(codeBlock("python", "print(1)"))).toBeUndefined();
+
+  // A block that cannot be read stays a native code block.
+  props = render(<MarkdownBody text="" variant="reply" richBlocks />);
+  expect(props.renderers!.code!(codeBlock("verdict", "title: only a title"))).toBeUndefined();
+
   props = render(<MarkdownBody text="" variant="thinking" richBlocks />);
   expect(props.renderers!.code?.(codeBlock("verdict", verdict))).toBeUndefined();
 

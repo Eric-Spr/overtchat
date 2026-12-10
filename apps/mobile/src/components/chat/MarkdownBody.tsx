@@ -69,6 +69,9 @@ export const MarkdownBody = memo(function MarkdownBody({
 
   const formulas = math && variant !== "thinking";
   const selectable = variant === "reply" && !streaming;
+  // A chat message is a reply (selectable text) or a plain body; thinking,
+  // documents and agent transcripts keep their fenced code.
+  const drawsRichBlocks = richBlocks && (variant === "body" || variant === "reply");
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
   const markdown = useMemo(
     () => separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
@@ -120,25 +123,31 @@ export const MarkdownBody = memo(function MarkdownBody({
       // transcripts keep their fenced code. A block we cannot parse also keeps
       // the native code block.
       code:
-        richBlocks && variant === "body"
+        drawsRichBlocks || selectable
           ? (block: MarkdownCodeBlock) => {
-              const rich = readRichBlock(
-                block.language,
-                block.code,
-                block.isComplete,
-              );
-              return rich ? <RichBlock block={rich} /> : undefined;
-            }
-          : selectable
-            ? ({ code, language, isComplete }) => {
-                const prose = isComplete ? proseCopyText(code, language) : null;
-                return prose === null ? undefined : (
-                  <ProseCodeBlock code={code} language={language} prose={prose} />
+              if (drawsRichBlocks) {
+                const rich = readRichBlock(
+                  block.language,
+                  block.code,
+                  block.isComplete,
                 );
+                if (rich) return <RichBlock block={rich} />;
               }
-            : undefined,
+              if (!selectable) return undefined;
+              const prose = block.isComplete
+                ? proseCopyText(block.code, block.language)
+                : null;
+              return prose === null ? undefined : (
+                <ProseCodeBlock
+                  code={block.code}
+                  language={block.language}
+                  prose={prose}
+                />
+              );
+            }
+          : undefined,
     };
-  }, [codeFiles, missingStyle, richBlocks, variant, selectable]);
+  }, [codeFiles, missingStyle, drawsRichBlocks, selectable]);
 
   // An image inside a sentence, a table or a nested list is drawn natively,
   // so it needs the authed URL of the file it names. A paragraph that holds
