@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME } from "@overtchat/shared";
+import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME, VIEW_SKILL_TOOL_NAME } from "@overtchat/shared";
 
 export const CHAT_RESPONSE_PROFILES = ["auto", "brief", "technical", "visual"] as const;
 export type ChatResponseProfile = (typeof CHAT_RESPONSE_PROFILES)[number];
@@ -18,7 +18,7 @@ const ROUTING_V1 = `Choose the format by content. What the user explicitly asks 
 - A procedure with more than two steps: numbered steps.
 - An important note, prerequisite or risk: one short callout (> [!NOTE] or > [!WARNING] on its own line, then the body).
 - Architecture or data flow with more than three nodes: a Mermaid code block.
-- Charts, trends, dashboards, KPI cards or forms the user can interact with: ${OPENUI_PRESENT_TOOL_NAME}, only if that tool is offered; then follow its rules, make the call the whole reply and do not repeat its content in Markdown. Otherwise use a Markdown table.
+- Charts, trends, dashboards, KPI cards or forms the user can interact with: ${OPENUI_PRESENT_TOOL_NAME}, only if the interactive_ui skill is listed or loaded (call ${VIEW_SKILL_TOOL_NAME} with its id first if it is not loaded yet); then follow its rules, make the call the whole reply and do not repeat its content in Markdown. Otherwise use a Markdown table.
 - A substantial standalone result the user will keep, revise or download (a report, plan, letter, long code file, web page; roughly 300 words or more): ${CREATE_DOCUMENT_TOOL_NAME}, only if that tool is offered; put the full content in the document and reply with one or two sentences. Otherwise answer in chat.`;
 
 const RESPONSE_PROFILE_TEXT_V1 = {

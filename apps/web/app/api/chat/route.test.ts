@@ -2624,6 +2624,47 @@ describe("chat route setup boundary", () => {
     expect(mocks.agentSettings.at(-1)).not.toHaveProperty("tools");
   });
 
+  it("lets the Visual profile load Interactive UI by itself, when the context has room", async () => {
+    const visual = {
+      ...parsedRequest,
+      webSearchEnabled: false,
+      openuiSupported: true,
+      responseProfile: "visual" as const,
+    };
+    mocks.inlineUploads.mockImplementation(async (messages: unknown) => messages);
+    const loaded = () =>
+      expect.objectContaining({
+        userMessage: expect.objectContaining({
+          metadata: expect.objectContaining({ skills: ["interactive_ui"] }),
+        }),
+      });
+
+    mocks.resolveModelContextWindow.mockReturnValue(200_000);
+    mocks.parseChatRequest.mockResolvedValue(visual);
+    await POST(request());
+    expect(mocks.commitChatTurn).toHaveBeenLastCalledWith(loaded());
+    expect(textsOf(replayed().at(-1)!)).toContainEqual(
+      expect.stringContaining('<skill id="interactive_ui"'),
+    );
+
+    // Other profiles leave it to the model.
+    mocks.parseChatRequest.mockResolvedValue({ ...visual, responseProfile: "auto" });
+    await POST(request());
+    expect(mocks.commitChatTurn).not.toHaveBeenLastCalledWith(loaded());
+
+    // A small context keeps the component library out of the message.
+    mocks.resolveModelContextWindow.mockReturnValue(16_000);
+    mocks.parseChatRequest.mockResolvedValue(visual);
+    await POST(request());
+    expect(mocks.commitChatTurn).not.toHaveBeenLastCalledWith(loaded());
+
+    // Without a renderer there is nothing to load.
+    mocks.resolveModelContextWindow.mockReturnValue(200_000);
+    mocks.parseChatRequest.mockResolvedValue({ ...visual, openuiSupported: false });
+    await POST(request());
+    expect(mocks.commitChatTurn).not.toHaveBeenLastCalledWith(loaded());
+  });
+
   it("does not load or expose personalization in temporary chats", async () => {
     mocks.parseChatRequest.mockResolvedValue({
       ...parsedRequest,
