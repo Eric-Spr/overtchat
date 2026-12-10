@@ -241,6 +241,7 @@ export function ChainOfThought({
         >
           {label}
         </span>
+        {active && <ElapsedChip />}
         <ChevronDown
           className={cn(
             "size-3.5 shrink-0 text-muted-foreground/60 motion-transform",
