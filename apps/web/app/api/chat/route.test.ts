@@ -2761,6 +2761,25 @@ describe("chat route setup boundary", () => {
     expect(JSON.stringify(mocks.convertToModelMessages.mock.calls[0][0])).not.toContain("For this response only");
   });
 
+  it("persists the selected response profile without changing the visible message", async () => {
+    mocks.inlineUploads.mockImplementation(async (value) => value);
+    mocks.parseChatRequest.mockResolvedValue({ ...parsedRequest, responseProfile: "brief" });
+
+    await POST(request());
+
+    expect(mocks.commitChatTurn).toHaveBeenCalledWith(expect.objectContaining({
+      userMessage: {
+        id: "user-message",
+        parts: messages[0].parts,
+        metadata: { responseProfile: "brief-v1" },
+      },
+    }));
+    expect(JSON.stringify(mocks.convertToModelMessages.mock.calls[0][0])).toContain("at most five short bullets");
+    expect(mocks.uiStreamOptions?.originalMessages).toEqual([
+      expect.objectContaining({ parts: messages[0].parts }),
+    ]);
+  });
+
   it("keeps prompt content and persisted UI messages unchanged", async () => {
     const originalMessages = structuredClone(messages);
 

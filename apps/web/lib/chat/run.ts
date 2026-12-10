@@ -357,7 +357,11 @@ export async function runChat(
     messages = withSubmittedOpenUIAction(messages, parsedRequest.openuiAction);
     messages = withSkillRequests(messages, requestedSkills);
     messages = messages.map((message, index) => index === messages.length - 1
-      ? withTurnResponseStyle(message, parsedRequest.responseStyle ?? "text")
+      ? withTurnResponseStyle(
+          message,
+          parsedRequest.responseStyle ?? "text",
+          parsedRequest.responseProfile,
+        )
       : message);
   }
   const continueMessage = continuing ? messages.at(-1) : undefined;
