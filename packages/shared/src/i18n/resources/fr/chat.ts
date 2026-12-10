@@ -284,6 +284,13 @@ export const chat: Translation["chat"] = {
     thought: "Pensée",
     thoughts: "Pensées",
     thoughtForSeconds: "Réflexion pendant {{duration}} s",
+    elapsed: {
+      seconds: "{{seconds}} s",
+      minutes: "{{minutes}} min",
+      minutesSeconds: "{{minutes}} min {{seconds}} s",
+      hours: "{{hours}} h",
+      hoursMinutes: "{{hours}} h {{minutes}} min",
+    },
     running: "En cours",
     failed: "Échec",
     done: "Terminé",
@@ -392,6 +399,7 @@ export const chat: Translation["chat"] = {
     outputs: "Sorties",
     uploads: "Fichiers envoyés",
     panelLabel: "Fichier : {{name}}",
+    slideOf: "Diapositive {{current}} sur {{total}}",
     resizePanel: "Redimensionner le panneau",
     showPreview: "Afficher l’aperçu",
     showSource: "Afficher la source",
@@ -525,6 +533,11 @@ export const chat: Translation["chat"] = {
       "Certains contenus interactifs n’ont pas pu être affichés. La réponse lisible est affichée ci-dessous.",
     unavailableInClient:
       "L’interface interactive n’est pas disponible dans ce client.",
+  },
+  richBlocks: {
+    moreSteps_one: "+{{count}} étape supplémentaire",
+    moreSteps_many: "+{{count}} étapes supplémentaires",
+    moreSteps_other: "+{{count}} étapes supplémentaires",
   },
   image: {
     createTitleWithModel: "Créer une image · {{model}}",

@@ -263,6 +263,13 @@ export const chat: Translation["chat"] = {
     thought: "已思考",
     thoughts: "思考过程",
     thoughtForSeconds: "已思考 {{duration}} 秒",
+    elapsed: {
+      seconds: "{{seconds}} 秒",
+      minutes: "{{minutes}} 分",
+      minutesSeconds: "{{minutes}} 分 {{seconds}} 秒",
+      hours: "{{hours}} 小时",
+      hoursMinutes: "{{hours}} 小时 {{minutes}} 分",
+    },
     running: "运行中",
     failed: "失败",
     done: "完成",
@@ -356,6 +363,7 @@ export const chat: Translation["chat"] = {
     outputs: "输出文件",
     uploads: "已上传",
     panelLabel: "文件：{{name}}",
+    slideOf: "幻灯片 {{current}} / {{total}}",
     resizePanel: "调整面板宽度",
     showPreview: "显示预览",
     showSource: "显示源码",
@@ -479,6 +487,9 @@ export const chat: Translation["chat"] = {
     renderFailed: "无法渲染交互式界面。下方显示可读回答。",
     partialRenderFailed: "部分交互式内容无法渲染。下方显示可读回答。",
     unavailableInClient: "此客户端不支持交互式界面。",
+  },
+  richBlocks: {
+    moreSteps_other: "还有 {{count}} 个步骤",
   },
   image: {
     createTitleWithModel: "生成图片 · {{model}}",

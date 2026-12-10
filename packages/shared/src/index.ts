@@ -29,6 +29,7 @@ export * from "./scheduled-task-client";
 export * from "./conversation-files";
 export * from "./openui";
 export * from "./chat-questions";
+export * from "./rich-blocks";
 export * from "./errors";
 export * from "./two-factor";
 export * from "./sign-in";

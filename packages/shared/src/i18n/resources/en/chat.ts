@@ -265,6 +265,13 @@ export const chat = {
     thought: "Thought",
     thoughts: "Thoughts",
     thoughtForSeconds: "Thought for {{duration}}s",
+    elapsed: {
+      seconds: "{{seconds}}s",
+      minutes: "{{minutes}}m",
+      minutesSeconds: "{{minutes}}m {{seconds}}s",
+      hours: "{{hours}}h",
+      hoursMinutes: "{{hours}}h {{minutes}}m",
+    },
     running: "Running",
     failed: "Failed",
     done: "Done",
@@ -363,6 +370,7 @@ export const chat = {
     outputs: "Outputs",
     uploads: "Uploads",
     panelLabel: "File: {{name}}",
+    slideOf: "Slide {{current}} of {{total}}",
     resizePanel: "Resize panel",
     showPreview: "Show preview",
     showSource: "Show source",
@@ -489,6 +497,10 @@ export const chat = {
     partialRenderFailed:
       "Some interactive content could not be rendered. The readable answer is shown below.",
     unavailableInClient: "Interactive UI is unavailable in this client.",
+  },
+  richBlocks: {
+    moreSteps_one: "+{{count}} more step",
+    moreSteps_other: "+{{count}} more steps",
   },
   image: {
     createTitleWithModel: "Create image · {{model}}",
