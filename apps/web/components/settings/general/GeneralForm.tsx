@@ -47,7 +47,7 @@ import {
   DEFAULT_EXPAND_THINKING,
   EXPAND_THINKING_STORAGE_KEY,
   useActivityPanelPreference,
-  type ActivityPanelPreference,>>>>>>> feat/live-activity-timeline
+  type ActivityPanelPreference,
 } from "@/lib/chat/activity-expansion";
 
 type ThemeValue = "light" | "dark" | "system";
@@ -88,10 +88,6 @@ export function GeneralForm() {
     DEFAULT_SESSION_COST_ENABLED,
   );
   const [activityPanel, setActivityPanel] = useActivityPanelPreference();
-  const [expandThinking, setExpandThinking] = useLocalStorage<boolean>(
-    EXPAND_THINKING_STORAGE_KEY,
-    DEFAULT_EXPAND_THINKING,
-  );
   const [expandThinking, setExpandThinking] = useLocalStorage<boolean>(
     EXPAND_THINKING_STORAGE_KEY,
     DEFAULT_EXPAND_THINKING,

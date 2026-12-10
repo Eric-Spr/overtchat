@@ -136,7 +136,7 @@ function ChainOfThoughtView({
 }) {
   const { colors, fonts } = useTheme();
   const { t } = useTranslation();
-  const { activityPanel, expandThinking } = useChatPreferences();>>>>>>> feat/live-activity-timeline
+  const { activityPanel, expandThinking } = useChatPreferences();
   const [toggled, setToggled] = useLayoutState<boolean | null>(null);
   const open = toggled ?? (activityPanel === "always" || (activityPanel === "live" && streaming));
   const [thoughtOverrides, setThoughtOverrides] = useLayoutState<Record<number, boolean>>({});
@@ -199,8 +199,7 @@ function ChainOfThoughtView({
   const onlyThought = steps.length === 1 && firstStep && isReasoning(firstStep.part)
     ? { part: firstStep.part, index: firstStep.index }
     : null;
-  const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? expandThinking : open;>>>>>>> feat/live-activity-timeline
-
+  const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? expandThinking : open;
   return (
     <View style={styles.wrap}>
       {/* Live status line — the only thing visible when collapsed. */}
@@ -209,7 +208,7 @@ function ChainOfThoughtView({
           ? setThoughtOpen(onlyThought.index, !expanded)
           : setToggled(!expanded)}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}>>>>>>> feat/live-activity-timeline
+        accessibilityState={{ expanded }}
         hitSlop={6}
         style={({ pressed }) => [styles.header, { opacity: pressed ? 0.7 : 1 }]}
       >
@@ -230,6 +229,7 @@ function ChainOfThoughtView({
             {label}
           </Text>
         </ShimmerLabel>
+        {active ? <ElapsedChip /> : null}
         <Feather
           name={expanded ? "chevron-up" : "chevron-down"}
           size={14}
@@ -242,7 +242,7 @@ function ChainOfThoughtView({
           <ThinkingContent content={onlyThought.part.text} />
         </View>
       )}
-      {!onlyThought && open && (>>>>>>> feat/live-activity-timeline
+      {!onlyThought && open && (
         <View style={styles.timeline}>
           {steps.map(({ part, index }, i) => (
             <Step
@@ -251,7 +251,7 @@ function ChainOfThoughtView({
               isLast={i === steps.length - 1}
               index={index}
               thoughtOpen={thoughtOverrides[index] ?? expandThinking}
-              onThoughtToggle={setThoughtOpen}>>>>>>> feat/live-activity-timeline
+              onThoughtToggle={setThoughtOpen}
             />
           ))}
         </View>

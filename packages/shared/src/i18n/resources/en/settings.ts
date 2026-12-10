@@ -16,7 +16,7 @@ export const settings = {
       },
       expandThinking: {
         title: "Expand thinking text",
-        description: "Show the full reasoning text instead of a one-line preview. Any thought still opens on click.",>>>>>>> feat/live-activity-timeline
+        description: "Show the full reasoning text instead of a one-line preview. Any thought still opens on click.",
       },
       messageStats: {
         title: "Message stats",
@@ -159,7 +159,7 @@ export const settings = {
     chat: {
       messagesDescription: "Display preferences for this device.",
       activityPanelDetail: "Open the timeline only on click, while the reply runs, or always.",
-      expandThinkingDetail: "Show the full reasoning text instead of one line; tap a thought to open it.",>>>>>>> feat/live-activity-timeline
+      expandThinkingDetail: "Show the full reasoning text instead of one line; tap a thought to open it.",
       messageStatsDetail: "Date and time, token counts and generation speed below responses.",
       contextMeterDetail: "Context-window ring in the chat header.",
       sessionCostDetail: "Recorded cost in the usage details, when pricing is available.",

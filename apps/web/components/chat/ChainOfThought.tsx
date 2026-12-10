@@ -78,7 +78,7 @@ import { useLocalStorage } from "@/lib/useLocalStorage";
 import {
   DEFAULT_EXPAND_THINKING,
   EXPAND_THINKING_STORAGE_KEY,
-  useActivityPanelPreference,>>>>>>> feat/live-activity-timeline
+  useActivityPanelPreference,
 } from "@/lib/chat/activity-expansion";
 
 type ReasoningPart = { type: "reasoning"; text: string; state?: string };
@@ -150,7 +150,7 @@ export function ChainOfThought({
   );
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? (activityPanel === "always" || (activityPanel === "live" && streaming));
-  const [thoughtOverrides, setThoughtOverrides] = useState<Record<number, boolean>>({});>>>>>>> feat/live-activity-timeline
+  const [thoughtOverrides, setThoughtOverrides] = useState<Record<number, boolean>>({});
   const [duration, setDuration] = useState(0);
   const startedAtRef = useRef<number | null>(null);
   const settledRef = useRef(false);
@@ -218,8 +218,7 @@ export function ChainOfThought({
 
   function setThoughtOpen(index: number, next: boolean) {
     setThoughtOverrides((previous) => ({ ...previous, [index]: next }));
-  }>>>>>>> feat/live-activity-timeline
-
+  }
   return (
     <div className="text-xs">
       {/* Live status line — the only thing visible when collapsed. */}
@@ -229,7 +228,7 @@ export function ChainOfThought({
           ? setThoughtOpen(onlyThought.index, !expanded)
           : setToggled(!expanded)}
         aria-expanded={expanded}
-        className="group/cot flex w-full items-center gap-2 py-1 text-left text-muted-foreground motion-colors hover:text-foreground">>>>>>> feat/live-activity-timeline
+        className="group/cot flex w-full items-center gap-2 py-1 text-left text-muted-foreground motion-colors hover:text-foreground"
       >
         <StatusIcon
           className={cn("size-4 shrink-0", active && motionClasses.spinner)}
@@ -247,7 +246,7 @@ export function ChainOfThought({
             "size-3.5 shrink-0 text-muted-foreground/60 motion-transform",
             expanded && "rotate-180",
           )}
-        />>>>>>>> feat/live-activity-timeline
+        />
       </button>
 
       {onlyThought && expanded && (
@@ -277,7 +276,7 @@ export function ChainOfThought({
                   onThoughtToggle={(next) => setThoughtOpen(index, next)}
                 />
               ))}
-            </div>>>>>>>> feat/live-activity-timeline
+            </div>
           </div>
         )}
       </div>

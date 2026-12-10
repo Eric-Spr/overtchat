@@ -97,8 +97,6 @@ const verdict = [
   "Die Packung ist auf den Ofen gerechnet.",
 ].join("\n");
 
-const codeBlock = (language: string, code: string, isComplete = true) =>
-  ({ kind: "code", id: "c", placement: "root", language, code, isComplete }) as const;
 
 it("enables native selection on finished replies without replacing their link handling", () => {
   const props = render(<MarkdownBody text="[site](https://example.org)" variant="reply" />);

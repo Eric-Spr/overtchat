@@ -7,7 +7,7 @@ export type ChatPreferences = {
   contextMeter: boolean;
   sessionCost: boolean;
   activityPanel: ActivityPanelPreference;
-  /** Show the text of each visible thought by default. */>>>>>>> feat/live-activity-timeline
+  /** Show the text of each visible thought by default. */
   expandThinking: boolean;
 };
 const KEY = "overtchat.chatDisplay";
@@ -15,7 +15,7 @@ const defaults: ChatPreferences = {
   messageStats: false,
   contextMeter: true,
   sessionCost: true,
-  activityPanel: "live",>>>>>>> feat/live-activity-timeline
+  activityPanel: "live",
   expandThinking: false,
 };
 function readActivityPanel(
@@ -47,7 +47,7 @@ function read(): ChatPreferences {
         typeof saved.sessionCost === "boolean"
           ? saved.sessionCost
           : defaults.sessionCost,
-      activityPanel: readActivityPanel(saved) ?? defaults.activityPanel,>>>>>>> feat/live-activity-timeline
+      activityPanel: readActivityPanel(saved) ?? defaults.activityPanel,
       expandThinking:
         typeof saved.expandThinking === "boolean"
           ? saved.expandThinking

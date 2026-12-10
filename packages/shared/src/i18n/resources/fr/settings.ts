@@ -22,11 +22,6 @@ export const settings: Translation["settings"] = {
         description:
           "Affiche le texte de réflexion complet au lieu d’un aperçu sur une ligne. Chaque pensée reste accessible au clic.",
       },
-      expandThinking: {
-        title: "Développer les lignes de réflexion",
-        description:
-          "Ouvre aussi par défaut chaque ligne « Réflexion », quand le panneau d’une réponse montre également les étapes d’outils.",
-      },
       messageStats: {
         title: "Statistiques des messages",
         description:
@@ -178,7 +173,7 @@ export const settings: Translation["settings"] = {
       activityPanelDetail:
         "Ouvre le fil uniquement sur clic, pendant la réponse ou toujours.",
       expandThinkingDetail:
-        "Affiche le texte de réflexion complet au lieu d’une ligne ; touche une pensée pour l’ouvrir.",>>>>>>> feat/live-activity-timeline
+        "Affiche le texte de réflexion complet au lieu d’une ligne ; touche une pensée pour l’ouvrir.",
       messageStatsDetail:
         "Date et heure, nombre de tokens et vitesse de génération sous les réponses.",
       contextMeterDetail:

@@ -42,4 +42,4 @@ export function useActivityPanelPreference() {
         ? "never"
         : DEFAULT_ACTIVITY_PANEL);
   return [value, setStored] as const;
-}>>>>>>> feat/live-activity-timeline
+}
