@@ -14,7 +14,7 @@ import {
 import { Streamdown } from "streamdown";
 import { useMarkdownLabels } from "@/lib/chat/useMarkdownLabels";
 import {
-  Bot,
+  SquareTerminal,
   Check,
   Copy,
   GitBranch,
@@ -29,15 +29,12 @@ import {
 import {
   groupMessageParts,
   isToolSettled,
-  questionImagesAllowed,
-  questionStreamId,
   splitQuotedMessage,
 } from "@overtchat/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { humanMediaLabel } from "@/lib/chat/attachments";
-import { LINK_SAFETY } from "./LinkSafetyDialog";
 import {
   MESSAGE_MARKDOWN_PLUGINS,
   MODEL_TEXT_REMARK_PLUGINS,
@@ -59,14 +56,13 @@ import {
 } from "./Citation";
 import { Sources } from "./Sources";
 import { MediaIcon } from "./attachment-icons";
-import { ChainOfThought, ResponsePending } from "./ChainOfThought";
+import { ChainOfThought } from "./ChainOfThought";
 import { CodeFileLink, CodeFilesProvider } from "./CodeExecutionFiles";
 import { DocumentCard } from "./DocumentCard";
 import { GeneratedImageCard } from "./GeneratedImageCard";
 import { GmailEmailCard } from "./GmailEmailCard";
 import { MemoryArtifact } from "./MemoryArtifact";
 import { OpenUICard } from "./OpenUICard";
-import { QuestionCard } from "./QuestionCard";
 import { StatsPopover } from "./StatsPopover";
 import {
   MessageActions,
@@ -108,7 +104,7 @@ export function MessageBubble({
   onRegenerate,
   onContinue,
   onFork,
-  onEscalate,
+  onHandOff,
   onImageReference,
   onOpenUIAction,
   openuiStates,
@@ -132,7 +128,7 @@ export function MessageBubble({
   /** Starts a chat from the conversation up to this reply. */
   onFork?: (id: string) => void;
   /** Starts an agent session from the conversation up to this reply. */
-  onEscalate?: (id: string) => void;
+  onHandOff?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   openuiStates?: Map<string, OpenUIFormState>;
@@ -219,7 +215,7 @@ export function MessageBubble({
       onRegenerate={onRegenerate}
       onContinue={onContinue}
       onFork={onFork}
-      onEscalate={onEscalate}
+      onHandOff={onHandOff}
       onImageReference={onImageReference}
       onOpenUIAction={onOpenUIAction}
       openuiStates={openuiStates}
@@ -270,7 +266,7 @@ function AssistantBubble({
   onRegenerate,
   onContinue,
   onFork,
-  onEscalate,
+  onHandOff,
   onImageReference,
   onOpenUIAction,
   openuiStates,
@@ -289,7 +285,7 @@ function AssistantBubble({
   onRegenerate?: (id: string) => void;
   onContinue?: (id: string) => void;
   onFork?: (id: string) => void;
-  onEscalate?: (id: string) => void;
+  onHandOff?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   openuiStates?: Map<string, OpenUIFormState>;
@@ -335,12 +331,6 @@ function AssistantBubble({
     <CodeFilesProvider value={codeFiles ?? ownFiles!}>
     <div className="group flex flex-col items-start gap-2">
       <div className="w-full max-w-full space-y-3 text-sm leading-relaxed">
-        {/* The reply has started but shows nothing yet: keep the pending status line. */}
-        {streaming &&
-          !text.trim() &&
-          groupMessageParts(message.parts).every((seg) => seg.kind === "text") && (
-            <ResponsePending />
-          )}
         {(() => {
           const segments = groupMessageParts(message.parts);
           return segments.map((seg, i) => {
@@ -359,7 +349,6 @@ function AssistantBubble({
                     components={citationComponents}
                     isAnimating={streaming}
                     caret={showCaret ? "block" : undefined}
-                    linkSafety={LINK_SAFETY}
                   >
                     {showCaret ? streamingMathText(text) : text}
                   </Streamdown>
@@ -395,20 +384,6 @@ function AssistantBubble({
                   streaming={streaming}
                   initialState={openuiStates?.get(openUIStateKey(message.id, seg.part.toolCallId))}
                   onAction={canAct ? onOpenUIAction : undefined}
-                />
-              );
-            }
-            if (seg.kind === "question") {
-              return (
-                <QuestionCard
-                  key={seg.part.toolCallId}
-                  part={seg.part}
-                  streamId={
-                    streaming && !readOnly
-                      ? questionStreamId(message)
-                      : undefined
-                  }
-                  imagesAllowed={questionImagesAllowed(message)}
                 />
               );
             }
@@ -473,11 +448,11 @@ function AssistantBubble({
               icon={<GitBranch className="size-3.5" />}
             />
           )}
-          {!readOnly && onEscalate && (
+          {!readOnly && onHandOff && (
             <ActionButton
-              label={t("chat.messages.escalateToAgent")}
-              onClick={() => onEscalate(message.id)}
-              icon={<Bot className="size-3.5" />}
+              label={t("chat.messages.handOffToAgent")}
+              onClick={() => onHandOff(message.id)}
+              icon={<SquareTerminal className="size-3.5" />}
             />
           )}
           {showStats && stats && <StatsPopover stats={stats} />}

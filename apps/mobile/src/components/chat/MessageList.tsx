@@ -25,20 +25,14 @@ import {
 import { createEndFollower } from "@/lib/chat/endFollower";
 import { sameMap, sameSet, useStable } from "@/lib/equal";
 import { useTheme } from "@/lib/theme";
-import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble, type MessageSpeech } from "./MessageBubble";
-import { ResponseStartContext } from "./ResponseTimer";
 import {
-  contextCheckpointMarkers,
+  contextStatusLabel,
   isManualCompactionMessage,
-  readContextTokenEstimate,
+  isContextStatus,
   canContinueMessage,
   type ContextStatus,
 } from "@overtchat/shared";
-import {
-  ContextCheckpointCard,
-  ContextCompactionCard,
-} from "./ContextCheckpointCard";
 
 // Following the end is this component's job (see endFollower), so the list's
 // own near-the-end scrolling stays off.
@@ -85,7 +79,7 @@ export function MessageList({
   onRegenerate,
   onContinue,
   onFork,
-  onEscalate,
+  onHandOff,
   onImageReference,
   onOpenUIAction,
   localAnchorRequestKey,
@@ -112,7 +106,7 @@ export function MessageList({
   /** Starts a chat from the conversation up to a reply. */
   onFork?: (id: string) => void;
   /** Hands the conversation up to this reply to a new agent session. */
-  onEscalate?: (id: string) => void;
+  onHandOff?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   localAnchorRequestKey: number;
@@ -131,10 +125,6 @@ export function MessageList({
     sameSet,
   );
   const liveOpenUI = useStable(useMemo(() => recentOpenUICards(messages), [messages]), sameSet);
-  const checkpointMarkers = useMemo(
-    () => contextCheckpointMarkers(messages),
-    [messages],
-  );
   const { colors, fonts } = useTheme();
   const { t, i18n } = useTranslation();
   const latestMessage = messages.at(-1);
@@ -145,16 +135,12 @@ export function MessageList({
   const [follower] = useState(createEndFollower);
   const replyInFlight = status === "submitted" || status === "streaming";
   const lastIsUser = latestMessageRole === "user";
-  const isCompacting =
-    streaming &&
-    (contextStatus === "compacting" || contextStatus === "manual-compacting");
   const listExtraData = useMemo(
     () => ({
-      checkpointMarkers,
       contextStatus,
       editingId,
       forkable: onFork !== undefined,
-      escalatable: onEscalate !== undefined,
+      canHandOff: onHandOff !== undefined,
       language: i18n.language,
       messageTimes,
       readOnly,
@@ -164,11 +150,10 @@ export function MessageList({
       streaming,
     }),
     [
-      checkpointMarkers,
       contextStatus,
       editingId,
       onFork,
-      onEscalate,
+      onHandOff,
       i18n.language,
       messageTimes,
       readOnly,
@@ -211,18 +196,6 @@ export function MessageList({
     follower.chatChanged(replyInFlight);
   }, [follower, messages, replyInFlight]);
 
-  // One clock for the whole wait, so its count carries on from the pending
-  // line into the reply's steps instead of restarting at each.
-  const [responseStartedAt, setResponseStartedAt] = useState<number | null>(null);
-  useEffect(() => {
-    // Record the start once the status change has committed. Setting state
-    // directly in the effect would trigger a cascading render.
-    const timer = setTimeout(() => {
-      setResponseStartedAt(streaming ? Date.now() : null);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [streaming]);
-
   const footer = (
     <>
       {!error && reconnecting && (
@@ -240,13 +213,16 @@ export function MessageList({
         </View>
       )}
       {!error && !reconnecting && !contextStatus && status === "submitted" && lastIsUser && (
-        <View
-          accessible
+        <Text
           accessibilityLabel={t("chat.messages.assistantResponding")}
           accessibilityLiveRegion="polite"
+          style={[
+            styles.pending,
+            { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
+          ]}
         >
-          <ResponsePending />
-        </View>
+          …
+        </Text>
       )}
       {error && <ErrorNotice message={error} fallback={t("chat.errors.responseFailed")} action={onReconnect ? { label: t("chat.messages.reconnect"), onPress: onReconnect } : undefined} />}
 
@@ -254,12 +230,11 @@ export function MessageList({
   );
 
   return (
-    <ResponseStartContext.Provider value={responseStartedAt}>
-      <View
-        style={styles.root}
-        onLayout={(event) => follower.viewportResized(event.nativeEvent.layout.height)}
-        onTouchStart={follower.touched}
-      >
+    <View
+      style={styles.root}
+      onLayout={(event) => follower.viewportResized(event.nativeEvent.layout.height)}
+      onTouchStart={follower.touched}
+    >
       <FlashList
         ref={listRef}
         data={messages}
@@ -287,31 +262,47 @@ export function MessageList({
             />
           ) : undefined
         }
-        renderItem={({ item: message, index }) => {
-          const isLast = message.id === latestMessageId;
-          const marker = checkpointMarkers.get(message.id);
-          const owner = marker ? messages[marker.ownerIndex] : undefined;
-          return (
-            <View style={styles.messageRow}>
-              {marker && (
-                <ContextCheckpointCard
-                  checkpoint={marker.checkpoint}
-                  manual={marker.manual}
-                  messageCount={
-                    marker.boundaryIndex === null ? null : index
-                  }
-                  sentAt={owner ? (messageTimes?.[owner.id] ?? null) : null}
-                  afterTokens={readContextTokenEstimate(owner?.metadata)}
+        renderItem={({ item: message }) => {
+          const savedContextStatus = (
+            message.metadata as Record<string, unknown> | undefined
+          )?.contextStatus;
+          const visibleContextStatus =
+            message.id === latestMessageId && streaming && contextStatus
+              ? contextStatus
+              : isContextStatus(savedContextStatus) &&
+                  savedContextStatus !== "compacting" &&
+                  savedContextStatus !== "manual-compacting"
+                ? savedContextStatus
+                : null;
+          const contextIndicator = visibleContextStatus && (
+            <View style={styles.contextStatus}>
+              {(visibleContextStatus === "compacting" ||
+                visibleContextStatus === "manual-compacting") && (
+                <ActivityIndicator
+                  size="small"
+                  color={colors.mutedForeground}
                 />
               )}
-              {isLast && isCompacting && message.role === "assistant" && (
-                <ContextCompactionCard />
-              )}
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{
+                  color: colors.mutedForeground,
+                  fontFamily: fonts.sansRegular,
+                  fontSize: 12,
+                }}
+              >
+                {contextStatusLabel(visibleContextStatus, t)}
+              </Text>
+            </View>
+          );
+          return (
+            <View style={styles.messageRow}>
+              {message.role === "assistant" && contextIndicator}
               {!isManualCompactionMessage(message) && (
                 <MessageBubble
                   message={message}
                   sentAt={messageTimes?.[message.id] ?? null}
-                  streaming={streaming && isLast}
+                  streaming={streaming && message.id === latestMessageId}
                   editing={editingId === message.id}
                   speech={speech}
                   onStartEdit={onStartEdit}
@@ -319,12 +310,12 @@ export function MessageList({
                   onSaveEdit={onSaveEdit}
                   onRegenerate={onRegenerate}
                   onContinue={
-                    isLast && !streaming && canContinueMessage(message)
+                    message.id === latestMessageId && !streaming && canContinueMessage(message)
                       ? onContinue
                       : undefined
                   }
                   onFork={onFork}
-                  onEscalate={onEscalate}
+                  onHandOff={onHandOff}
                   onImageReference={onImageReference}
                   onOpenUIAction={onOpenUIAction}
                   openuiStates={openuiStates}
@@ -334,9 +325,7 @@ export function MessageList({
                   readOnly={readOnly}
                 />
               )}
-              {isLast && isCompacting && message.role !== "assistant" && (
-                <ContextCompactionCard />
-              )}
+              {message.role !== "assistant" && contextIndicator}
             </View>
           );
         }}
@@ -364,7 +353,6 @@ export function MessageList({
         </View>
       )}
     </View>
-    </ResponseStartContext.Provider>
   );
 }
 
@@ -379,6 +367,7 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 8,
   },
+  pending: { fontSize: 18, paddingVertical: 4 },
   reconnecting: { fontSize: 12 },
   scrollToBottomContainer: {
     position: "absolute",

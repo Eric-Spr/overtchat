@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorNotice } from "@/components/ui/error-notice";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -23,8 +23,7 @@ import type { InferenceActivity } from "@/lib/chat/inference-activity";
 import type { MessageTimes } from "@/lib/chat/message-times";
 import {
   isManualCompactionMessage,
-  contextCheckpointMarkers,
-  readContextTokenEstimate,
+  isContextStatus,
   canContinueMessage,
   type ContextStatus,
 } from "@overtchat/shared";
@@ -37,15 +36,16 @@ import {
 import { motionClasses } from "@/lib/motion";
 import type { useSpeech } from "@/lib/useSpeech";
 import { ChatFindBar } from "./ChatFindBar";
-import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble } from "./MessageBubble";
-import {
-  ContextCheckpointCard,
-  ContextCompactionCard,
-} from "./ContextCheckpointCard";
-import { ResponseStartContext } from "./ResponseTimer";
 import { QuoteSelectionButton } from "./QuoteSelectionButton";
 import { useChatFind } from "./useChatFind";
+
+const CONTEXT_STATUS_KEYS = {
+  compacting: "chat.messages.contextStatus.compacting",
+  "manual-compacting": "chat.messages.contextStatus.manualCompacting",
+  "manual-compacted": "chat.messages.contextStatus.manualCompacted",
+  compacted: "chat.messages.contextStatus.compacted",
+} as const;
 
 export function MessageList({
   messages,
@@ -68,7 +68,7 @@ export function MessageList({
   onRegenerate,
   onContinue,
   onFork,
-  onEscalate,
+  onHandOff,
   onImageReference,
   onOpenUIAction,
   onQuote,
@@ -98,7 +98,7 @@ export function MessageList({
   /** Starts a chat from the conversation up to a reply. */
   onFork?: (id: string) => void;
   /** Starts an agent session from the conversation up to a reply. */
-  onEscalate?: (id: string) => void;
+  onHandOff?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   /** Stages selected transcript text as a quote for the next message. */
@@ -110,10 +110,6 @@ export function MessageList({
   const openuiStates = useMemo(() => collectOpenUIStates(messages), [messages]);
   const codeFiles = useMemo(() => codeExecutionFileIndex(messages), [messages]);
   const replacedEmails = useMemo(() => replacedGmailEmailIds(messages), [messages]);
-  const checkpointMarkers = useMemo(
-    () => contextCheckpointMarkers(messages),
-    [messages],
-  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const initialScrollCompleteRef = useRef(false);
   const latestMessageIdRef = useRef(messages.at(-1)?.id);
@@ -121,17 +117,6 @@ export function MessageList({
   const [isAtTop, setIsAtTop] = useState(false);
   const errorOffset = messages.length;
   const count = error ? errorOffset + 1 : errorOffset;
-  // One clock for the whole wait, so its count carries on from the pending
-  // line into the reply's steps instead of restarting at each.
-  const [responseStartedAt, setResponseStartedAt] = useState<number | null>(null);
-  useEffect(() => {
-    // Record the start once the status change has committed. Setting state
-    // directly in the effect would trigger a cascading render.
-    const timer = window.setTimeout(() => {
-      setResponseStartedAt(streaming ? Date.now() : null);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [streaming]);
 
   const getItemKey = useCallback(
     (index: number) => {
@@ -238,12 +223,7 @@ export function MessageList({
     virtualizer.scrollToEnd();
   }, [latestMessageId, latestMessageRole, virtualizer]);
 
-  const isCompacting =
-    streaming &&
-    (contextStatus === "compacting" || contextStatus === "manual-compacting");
-
   return (
-    <ResponseStartContext.Provider value={responseStartedAt}>
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <div
         ref={scrollRef}
@@ -259,24 +239,32 @@ export function MessageList({
             const message = messages[item.index];
             if (message) {
               const isLast = item.index === messages.length - 1;
-              const marker = checkpointMarkers.get(message.id);
-              const owner = marker ? messages[marker.ownerIndex] : undefined;
+              const savedContextStatus = (
+                message.metadata as Record<string, unknown> | undefined
+              )?.contextStatus;
+              const visibleContextStatus =
+                isLast && streaming && contextStatus
+                  ? contextStatus
+                  : isContextStatus(savedContextStatus) &&
+                      savedContextStatus !== "compacting" &&
+                      savedContextStatus !== "manual-compacting"
+                    ? savedContextStatus
+                    : null;
+              const contextIndicator = visibleContextStatus && (
+                <p
+                  className="my-2 flex items-center gap-2 text-xs text-muted-foreground"
+                  role="status"
+                >
+                  {(visibleContextStatus === "compacting" ||
+                    visibleContextStatus === "manual-compacting") && (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  )}
+                  {t(CONTEXT_STATUS_KEYS[visibleContextStatus])}
+                </p>
+              );
               content = (
                 <>
-                  {marker && (
-                    <ContextCheckpointCard
-                      checkpoint={marker.checkpoint}
-                      manual={marker.manual}
-                      messageCount={
-                        marker.boundaryIndex === null ? null : item.index
-                      }
-                      sentAt={owner ? (messageTimes[owner.id] ?? null) : null}
-                      afterTokens={readContextTokenEstimate(owner?.metadata)}
-                    />
-                  )}
-                  {isLast && isCompacting && message.role === "assistant" && (
-                    <ContextCompactionCard />
-                  )}
+                  {message.role === "assistant" && contextIndicator}
                   {!isManualCompactionMessage(message) && (
                     <MessageBubble
                       message={message}
@@ -287,7 +275,7 @@ export function MessageList({
                       onRegenerate={onRegenerate}
                       onContinue={isLast && canContinueMessage(message) ? onContinue : undefined}
                       onFork={onFork}
-                      onEscalate={onEscalate}
+                      onHandOff={onHandOff}
                       onImageReference={onImageReference}
                       onOpenUIAction={onOpenUIAction}
                       openuiStates={openuiStates}
@@ -303,9 +291,7 @@ export function MessageList({
                       }
                     />
                   )}
-                  {isLast && isCompacting && message.role !== "assistant" && (
-                    <ContextCompactionCard />
-                  )}
+                  {message.role !== "assistant" && contextIndicator}
                   {isLast && !error && reconnecting && <ReconnectingIndicator />}
                   {isLast &&
                     !error &&
@@ -320,11 +306,7 @@ export function MessageList({
                     !inferenceActivity &&
                     !contextStatus &&
                     status === "submitted" &&
-                    message.role === "user" && (
-                      <div role="status" aria-label={t("chat.messages.assistantResponding")}>
-                        <ResponsePending />
-                      </div>
-                    )}
+                    message.role === "user" && <PendingIndicator />}
                 </>
               );
             } else if (error && item.index === errorOffset) {
@@ -416,7 +398,6 @@ export function MessageList({
         </div>
       )}
     </div>
-    </ResponseStartContext.Provider>
   );
 }
 
@@ -498,6 +479,19 @@ function ReconnectingIndicator() {
       <LoaderCircle className="size-3.5 animate-spin" />
       {t("chat.messages.reconnecting")}
     </p>
+  );
+}
+
+function PendingIndicator() {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="flex items-center gap-1.5 py-2"
+      role="status"
+      aria-label={t("chat.messages.assistantResponding")}
+    >
+      <PendingDots />
+    </div>
   );
 }
 

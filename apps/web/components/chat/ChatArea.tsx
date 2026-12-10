@@ -13,9 +13,10 @@ import {
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { generateId, type FileUIPart, type UIMessage } from "ai";
 import {
+  chatMcpServers,
   conversationFiles,
   documentIdOf,
   findDocumentPart,
@@ -25,6 +26,7 @@ import {
   isDocumentToolPart,
   modelSupportsChatReasoningLevel,
   modelSupportsToolCalling,
+  toggleChatMcpServer,
   imageOptionsFromMetadata,
   ChatReplyTransport,
   type ImageGenerationOptions,
@@ -112,10 +114,10 @@ import { DocumentPanelProvider } from "./DocumentPanelContext";
 import { FilePanel } from "./FilePanel";
 import { FilePanelProvider } from "./FilePanelContext";
 import { CHAT_CONNECTORS } from "./chat-connectors";
+import { useAvailableMcpServers } from "@/lib/queries/mcpServers";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MessageList } from "./MessageList";
 import { MiniSpeechPlayer } from "./MiniSpeechPlayer";
-import { ChatQuestionsContext, useChatQuestions } from "./QuestionCard";
 import {
   RealtimeVoiceSession,
   type RealtimeVoiceSessionHandle,
@@ -125,9 +127,9 @@ import type {
   AgentConnectionListItem,
   AgentForkContext,
 } from "@overtchat/agent-bridge";
-import { buildChatEscalationContext } from "@/lib/chat/escalate";
+import { buildChatHandoffContext } from "@overtchat/shared";
 import { agentConnectionListQuery } from "@/lib/queries/agentConnections";
-import { recentAgentSetups } from "@/lib/agents/setups";
+import { hasSeveralAgentFolders, recentAgentSetups } from "@/lib/agents/setups";
 import { agentForkDraftKey } from "@/lib/agents/sessionDraft";
 
 const MESSAGE_STATS_STORAGE_KEY = "overtchat_stats_for_nerds";
@@ -154,6 +156,8 @@ interface Props {
   initialMessageTimes?: Record<string, number>;
   initialMessageCursor?: string | null;
   initialModelId?: string | null;
+  /** The MCP servers the user chose for this chat, once they have. */
+  initialMcpServerIds?: string[];
   isNew?: boolean;
   projectId?: string | null;
   /** The scheduled task whose run started this chat, when one did. */
@@ -174,6 +178,7 @@ export function ChatArea({
   initialMessageTimes,
   initialMessageCursor,
   initialModelId,
+  initialMcpServerIds,
   isNew,
   projectId,
   scheduledTaskName,
@@ -577,6 +582,24 @@ export function ChatArea({
   const connectorRequested = (id: IntegrationId) =>
     connectors.some((connector) => connector.id === id && connector.requested);
 
+  // A chat follows the MCP servers the user has on in their settings until
+  // they switch one here. The chat then keeps its own list, which the next
+  // message saves with it.
+  const { data: availableMcpServers } = useAvailableMcpServers();
+  const [mcpChoice, setMcpChoice] = useState<readonly string[] | null>(
+    initialMcpServerIds ?? null,
+  );
+  // A server from before this would ignore the choice, so none is offered.
+  const mcpChoiceSupported =
+    capabilitiesData?.capabilities.chatMcpServers === true;
+  const mcpServers = useMemo(
+    () =>
+      mcpChoiceSupported
+        ? chatMcpServers(availableMcpServers ?? [], mcpChoice)
+        : [],
+    [availableMcpServers, mcpChoice, mcpChoiceSupported],
+  );
+
   const requestBody = (
     action: ChatRequestAction,
     forceSearch = false,
@@ -588,7 +611,6 @@ export function ChatArea({
     webSearchEnabled,
     forceSearch: searchAvailable && forceSearch,
     openuiSupported: true,
-    questionsSupported: true,
     openuiEnabled,
     documentsSupported: true,
     codeExecutionSupported: true,
@@ -597,6 +619,8 @@ export function ChatArea({
     forceOpenUI: openuiAvailable && forceOpenUI,
     gmailEnabled: connectorRequested("gmail"),
     calendarEnabled: connectorRequested("calendar"),
+    // Sent once the user has chosen for this chat, which then keeps it.
+    ...(mcpChoice ? { mcpServerIds: mcpChoice } : {}),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     chatId,
     clientRequestId: generateId(),
@@ -621,7 +645,6 @@ export function ChatArea({
   const documentTarget = panel?.kind === "document" ? panel.toolCallId : null;
   const fileTarget = panel?.kind === "file" ? panel.file : null;
   const files = useMemo(() => conversationFiles(messages, t), [messages, t]);
-  const chatQuestions = useChatQuestions(chatId, messages);
   const documentPanel = useMemo(
     () => ({ activeToolCallId: documentTarget, open: openDocument }),
     [documentTarget, openDocument],
@@ -821,10 +844,20 @@ export function ChatArea({
     );
   }
 
-  async function handleEscalate(messageId: string) {
+  // Handing off needs an agent to hand to. The sidebar keeps this list fresh
+  // for administrators, so reading it here asks the server for nothing more.
+  const { data: canHandOff = false } = useQuery({
+    ...agentConnectionListQuery,
+    enabled: isAdmin,
+    staleTime: Infinity,
+    select: (connections) =>
+      connections.some((connection) => connection.workspaces.length > 0),
+  });
+
+  async function handleHandOff(messageId: string) {
     if (loadingOlderMessagesRef.current) {
       toast.error({
-        title: t("chat.messages.escalateFailed"),
+        title: t("chat.messages.handOffFailed"),
         description: t("chat.errors.tryAgain"),
       });
       return;
@@ -835,16 +868,17 @@ export function ChatArea({
       connections = await qc.fetchQuery(agentConnectionListQuery);
     } catch {
       toast.error({
-        title: t("chat.messages.escalateFailed"),
+        title: t("chat.messages.handOffFailed"),
         description: t("chat.errors.tryAgain"),
       });
       return;
     }
-    const target = recentAgentSetups(connections, t)[0];
+    const setups = recentAgentSetups(connections, t);
+    const target = setups[0];
     if (!target) {
       toast.error({
-        title: t("chat.messages.escalateNoAgents"),
-        description: t("chat.messages.escalateNoAgentsHint"),
+        title: t("chat.messages.handOffNoAgents"),
+        description: t("chat.messages.handOffNoAgentsHint"),
       });
       return;
     }
@@ -854,15 +888,11 @@ export function ChatArea({
     if (!history) return;
     const chatTitle =
       chats?.find((chat) => chat.id === chatId)?.title ?? undefined;
-    const context = buildChatEscalationContext(history, messageId, chatTitle);
+    const context = buildChatHandoffContext(history, messageId, chatTitle);
     if (!context.ok) {
       toast.error({
-        title: t("chat.messages.escalateFailed"),
-        description: t(
-          context.reason === "too-large"
-            ? "chat.messages.escalateTooLarge"
-            : "chat.messages.escalateMessageMissing",
-        ),
+        title: t("chat.messages.handOffFailed"),
+        description: t("chat.messages.handOffMessageMissing"),
       });
       return;
     }
@@ -879,8 +909,9 @@ export function ChatArea({
         workspaceId: target.workspaceId,
         provider: target.provider,
         fork: draftId,
-        chooseWorkspace: "1",
-        escalate: "1",
+        // The most recent folder is only a guess; offer the others, if any.
+        chooseWorkspace: hasSeveralAgentFolders(setups) ? "1" : undefined,
+        handoff: "1",
       },
     });
   }
@@ -1118,6 +1149,15 @@ export function ChatArea({
             : [...requested, id],
         );
       }}
+      mcpServers={mcpServers}
+      mcpUnavailableReason={
+        modelSupportsSearch
+          ? undefined
+          : t("chat.composer.unavailable.mcpModel")
+      }
+      onToggleMcpServer={(id) =>
+        setMcpChoice(toggleChatMcpServer(mcpServers, id))
+      }
       chatQueue={chatQueue}
       onSubmit={handleSubmit}
       onStop={handleStop}
@@ -1203,51 +1243,49 @@ export function ChatArea({
         </div>
       ) : (
         <>
-          <ChatQuestionsContext.Provider value={chatQuestions}>
-            <MessageList
-              messages={messages}
-              streaming={streaming}
-              status={status}
-              inferenceActivity={inferenceActivity}
-              contextStatus={contextStatus}
-              error={error}
-              reconnecting={reconnecting}
-              configured={configured && !voiceActive}
-              speech={speech}
-              showStats={messageStatsEnabled}
-              storedStats={storedStats}
-              messageTimes={messageTimes}
-              hasOlderMessages={olderMessageCursor !== null}
-              loadingOlderMessages={loadingOlderMessages}
-              olderMessagesFailed={olderMessagesFailed}
-              onLoadOlderMessages={handleLoadOlderMessages}
-              onLoadAllOlderMessages={handleLoadAllOlderMessages}
-              onRegenerate={handleRegenerate}
-              onContinue={voiceActive ? undefined : handleContinue}
-              onFork={
-                forkingSupported && chatPersisted && !temporary
-                  ? handleFork
-                  : undefined
-              }
-              onEscalate={isAdmin ? handleEscalate : undefined}
-              onImageReference={imageAvailable && imageCapability?.supportsEditing !== false ? (file) => {
-                composerRef.current?.addReference(file);
-                setImageOptions({ size: "auto", quality: "auto" });
-              } : undefined}
-              onOpenUIAction={
-                !voiceActive && configured && !streaming && chatQueue.messages.length === 0
-                  ? (action) => handleSubmit(action.message, [], action)
-                  : undefined
-              }
-              onQuote={
-                voiceActive
-                  ? undefined
-                  : (text) => composerRef.current?.addQuote(text)
-              }
-              onEdit={handleEdit}
-              onReconnect={handleReconnect}
-            />
-          </ChatQuestionsContext.Provider>
+          <MessageList
+            messages={messages}
+            streaming={streaming}
+            status={status}
+            inferenceActivity={inferenceActivity}
+            contextStatus={contextStatus}
+            error={error}
+            reconnecting={reconnecting}
+            configured={configured && !voiceActive}
+            speech={speech}
+            showStats={messageStatsEnabled}
+            storedStats={storedStats}
+            messageTimes={messageTimes}
+            hasOlderMessages={olderMessageCursor !== null}
+            loadingOlderMessages={loadingOlderMessages}
+            olderMessagesFailed={olderMessagesFailed}
+            onLoadOlderMessages={handleLoadOlderMessages}
+            onLoadAllOlderMessages={handleLoadAllOlderMessages}
+            onRegenerate={handleRegenerate}
+            onContinue={voiceActive ? undefined : handleContinue}
+            onFork={
+              forkingSupported && chatPersisted && !temporary
+                ? handleFork
+                : undefined
+            }
+            onHandOff={canHandOff ? handleHandOff : undefined}
+                onImageReference={imageAvailable && imageCapability?.supportsEditing !== false ? (file) => {
+                  composerRef.current?.addReference(file);
+                  setImageOptions({ size: "auto", quality: "auto" });
+                } : undefined}
+            onOpenUIAction={
+              !voiceActive && configured && !streaming && chatQueue.messages.length === 0
+                ? (action) => handleSubmit(action.message, [], action)
+                : undefined
+            }
+            onQuote={
+              voiceActive
+                ? undefined
+                : (text) => composerRef.current?.addQuote(text)
+            }
+            onEdit={handleEdit}
+            onReconnect={handleReconnect}
+          />
 
           <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-3xl">

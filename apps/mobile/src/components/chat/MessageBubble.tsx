@@ -11,8 +11,6 @@ import type { FileUIPart, UIMessage } from "ai";
 import {
   groupMessageParts,
   isToolSettled,
-  questionImagesAllowed,
-  questionStreamId,
   splitQuotedMessage,
 } from "@overtchat/shared";
 import * as Clipboard from "expo-clipboard";
@@ -30,7 +28,7 @@ import { useTheme } from "@/lib/theme";
 import type { useSpeech } from "@/lib/useSpeech";
 import { useStableEvent } from "@/lib/useStableEvent";
 import { AttachmentChip } from "./AttachmentChip";
-import { type ActivityPart, ChainOfThought, ResponsePending } from "./ChainOfThought";
+import { type ActivityPart, ChainOfThought } from "./ChainOfThought";
 import { DocumentCard } from "./DocumentCard";
 import { EditBubble } from "./EditBubble";
 import { MarkdownBody } from "./MarkdownBody";
@@ -38,7 +36,6 @@ import { GeneratedImageCard } from "./GeneratedImageCard";
 import { GmailEmailCard } from "./GmailEmailCard";
 import { MemoryArtifact } from "./MemoryArtifact";
 import { OpenUICard } from "./OpenUICard";
-import { QuestionCard } from "./QuestionCard";
 import { MessageActions } from "./MessageActions";
 import { type MessageAction, MessageMenu } from "./MessageMenu";
 import { Sources } from "./Sources";
@@ -59,7 +56,7 @@ function MessageBubbleView({
   onRegenerate,
   onContinue,
   onFork,
-  onEscalate,
+  onHandOff,
   onImageReference,
   onOpenUIAction,
   openuiStates,
@@ -82,7 +79,7 @@ function MessageBubbleView({
   /** Starts a chat from the conversation up to this reply. */
   onFork?: (id: string) => void;
   /** Hands the conversation up to this reply to a new agent session. */
-  onEscalate?: (id: string) => void;
+  onHandOff?: (id: string) => void;
   onImageReference?: (file: FileUIPart) => void;
   onOpenUIAction?: (action: OpenUIAction) => void;
   openuiStates?: Map<string, OpenUIFormState>;
@@ -229,10 +226,6 @@ function MessageBubbleView({
   }
 
   const hasAnyText = text.trim().length > 0;
-  const segments = groupMessageParts(message.parts);
-  // The reply has started but shows nothing yet: keep the pending status line.
-  const awaitingOutput =
-    streaming && !hasAnyText && segments.every((seg) => seg.kind === "text");
   const showActions = !streaming && hasAnyText;
   const assistantActions: MessageAction[] =
     !streaming && hasAnyText
@@ -243,7 +236,7 @@ function MessageBubbleView({
             "regenerate",
             ...(onContinue ? ["continue" as const] : []),
             ...(onFork ? ["fork" as const] : []),
-            ...(onEscalate ? ["escalate" as const] : []),
+            ...(onHandOff ? ["handOff" as const] : []),
           ]
       : [];
   function onAssistantMenuSelect(action: MessageAction) {
@@ -251,7 +244,7 @@ function MessageBubbleView({
     else if (action === "regenerate") onRegenerate(message.id);
     else if (action === "continue") onContinue?.(message.id);
     else if (action === "fork") onFork?.(message.id);
-    else if (action === "escalate") onEscalate?.(message.id);
+    else if (action === "handOff") onHandOff?.(message.id);
   }
 
   function openAssistantMenu() {
@@ -263,8 +256,7 @@ function MessageBubbleView({
   return (
     <View ref={anchorRef} collapsable={false} style={styles.assistantRow}>
       <View style={styles.assistantInner}>
-        {awaitingOutput ? <ResponsePending /> : null}
-        {segments.map((seg, i, segs) => {
+        {groupMessageParts(message.parts).map((seg, i, segs) => {
           const isLast = i === segs.length - 1;
           if (seg.kind === "text") {
             return (
@@ -274,7 +266,6 @@ function MessageBubbleView({
                   sourceLookup={sourceLookup}
                   codeFiles={codeFiles ?? ownFiles}
                   streaming={streaming && isLast}
-                  richBlocks
                 />
               </ReplyText>
             );
@@ -302,18 +293,6 @@ function MessageBubbleView({
                   liveOpenUI !== undefined &&
                   !liveOpenUI.has(openUIStateKey(message.id, seg.part.toolCallId))
                 }
-              />
-            );
-          }
-          if (seg.kind === "question") {
-            return (
-              <QuestionCard
-                key={seg.part.toolCallId}
-                part={seg.part}
-                streamId={
-                  streaming && !readOnly ? questionStreamId(message) : undefined
-                }
-                imagesAllowed={questionImagesAllowed(message)}
               />
             );
           }
@@ -383,6 +362,10 @@ function MessageBubbleView({
               .join(" · ")}
           </Text>
         )}
+        {streaming && !hasAnyText ? (
+          // eslint-disable-next-line i18next/no-literal-string -- Streaming cursor glyph
+          <Text style={{ color: colors.mutedForeground }}>▍</Text>
+        ) : null}
         {showActions ? (
           <MessageActions
             copied={copied}
@@ -392,8 +375,8 @@ function MessageBubbleView({
               readOnly || !onContinue ? undefined : () => onContinue(message.id)
             }
             onFork={readOnly || !onFork ? undefined : () => onFork(message.id)}
-            onEscalate={
-              readOnly || !onEscalate ? undefined : () => onEscalate(message.id)
+            onHandOff={
+              readOnly || !onHandOff ? undefined : () => onHandOff(message.id)
             }
             onSpeak={
               text ? () => void speech.play(message.id, text) : undefined

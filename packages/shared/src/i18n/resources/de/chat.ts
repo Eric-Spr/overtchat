@@ -1,37 +1,4 @@
 export const chat = {
-  questions: {
-    title: "Rückfrage",
-    progress: "Frage {{current}} von {{total}}",
-    previousQuestion: "Vorherige Frage",
-    nextQuestion: "Nächste Frage",
-    back: "Zurück",
-    next: "Weiter",
-    send: "Antwort senden",
-    sendAll: "Antworten senden",
-    skip: "Überspringen",
-    sending: "Antwort wird gesendet…",
-    answered: "Beantwortet",
-    skipped: "Übersprungen",
-    expired: "Die Frage ist abgelaufen.",
-    closed: "Diese Frage ist nicht mehr offen.",
-    failed: "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
-    invalid:
-      "Prüfe deine Antwort oder entferne einen nicht verfügbaren Anhang.",
-    optional: "Optional",
-    ownAnswer: "Eigene Antwort eingeben",
-    yes: "Ja",
-    no: "Nein",
-    selectFile: "Datei auswählen",
-    selectFiles: "Dateien auswählen",
-    replaceFile: "Datei ersetzen",
-    fromChat: "Aus diesem Chat auswählen",
-    removeFile: "{{filename}} entfernen",
-    fileLimit_one: "Du kannst nur eine Datei anhängen.",
-    fileLimit_other: "Du kannst bis zu {{count}} Dateien anhängen.",
-    fileType: "Wähle eine lesbare Datei, die dieses Modell unterstützt.",
-    uploadFailed: "Die Datei konnte nicht hochgeladen werden.",
-    uploading: "Wird hochgeladen…",
-  },
   empty: {
     title: "Womit kann ich helfen?",
     temporaryTitle: "Temporärer Chat",
@@ -66,6 +33,8 @@ export const chat = {
     alwaysSearchForMessage: "Für diese Nachricht eine Websuche erzwingen",
     interactiveUI: "Interaktive Oberfläche",
     renderInteractiveOpenUI: "Interaktive OpenUI-Komponenten darstellen",
+    mcpServers: "MCP-Server",
+    mcpServersOn: "{{active}} von {{total}} in diesem Chat aktiviert",
     removeWebSearch: "Websuche aus dieser Nachricht entfernen",
     removeInteractiveUI:
       "Interaktive Oberfläche aus dieser Nachricht entfernen",
@@ -100,6 +69,7 @@ export const chat = {
       connectorReconnect:
         "Verbinde {{connector}} unter Einstellungen → Werkzeuge → Konnektoren erneut",
       connectorModel: "{{connector}} ist für dieses Modell nicht verfügbar",
+      mcpModel: "MCP-Server sind für dieses Modell nicht verfügbar",
       connectorAlwaysAvailable: "Immer verfügbar",
       connectorOnForChat: "Für diesen Chat aktiviert",
       configureModelBeforeVoice:
@@ -121,6 +91,8 @@ export const chat = {
     selectModel: "Modell auswählen",
     commands: "Befehle",
     noModelsMatch: "Keine Modelle entsprechen dieser Suche.",
+    selectMcpServers: "MCP-Server",
+    noMcpServersMatch: "Keine MCP-Server entsprechen dieser Suche.",
     noCommandsMatchQuery: "Keine Befehle entsprechen „/{{query}}“.",
     noCommandsMatch: "Keine Befehle entsprechen deiner Suche.",
     groups: {
@@ -136,6 +108,10 @@ export const chat = {
         title: "Interaktive Oberfläche",
         description:
           "Eine interaktive OpenUI-Oberfläche für diese Nachricht darstellen",
+      },
+      mcp: {
+        title: "MCP-Server",
+        description: "MCP-Server für diesen Chat aktivieren oder deaktivieren",
       },
       attach: {
         title: "Fotos und Dateien hinzufügen",
@@ -216,15 +192,13 @@ export const chat = {
     continueResponse: "Antwort fortsetzen",
     forkFromResponse: "Von dieser Antwort forken",
     forkFailed: "Chat konnte nicht geforkt werden",
-    escalateToAgent: "An Agent übergeben",
-    escalateFailed: "Übergabe an Agent fehlgeschlagen",
-    escalateTooLarge:
-      "Dieser Chat ist zu lang zum Anhängen. Übergib ihn aus einer früheren Antwort.",
-    escalateMessageMissing:
+    handOffToAgent: "An Agenten übergeben",
+    handOffFailed: "Übergabe an den Agenten fehlgeschlagen",
+    handOffMessageMissing:
       "Diese Antwort ist nicht mehr verfügbar. Versuche es erneut.",
-    escalateNoAgents: "Keine Agent-Arbeitsbereiche verfügbar",
-    escalateNoAgentsHint:
-      "Richte zuerst eine Agent-Verbindung mit einem Ordner ein und versuche es dann erneut.",
+    handOffNoAgents: "Keine Agenten-Arbeitsbereiche verfügbar",
+    handOffNoAgentsHint:
+      "Richte zuerst eine Agentenverbindung mit einem Ordner ein und versuche es dann erneut.",
     editMessage: "Nachricht bearbeiten",
     copyFailedTitle: "Kopieren fehlgeschlagen",
     copyFailedDescription:
@@ -239,23 +213,6 @@ export const chat = {
       manualCompacting: "Wird verdichtet…",
       manualCompacted: "Verdichtet",
       compacted: "Automatisch verdichtet",
-      title: "Kontext verdichtet",
-      autoBadge: "automatisch",
-      manualBadge: "manuell",
-      messages_one: "{{count}} Nachricht",
-      messages_other: "{{count}} Nachrichten",
-      tokensBeforeAfter: "{{before}} Token → {{after}} Token",
-      tokensAfter: "{{after}} Token",
-      tokensUnit: "Tokens",
-      reduction: "−{{percent}} %",
-      contextBudget: "Kontextbudget {{used}} / {{budget}} Tokens",
-      summary: "Zusammenfassung",
-      copy: "Kopieren",
-      copied: "Kopiert",
-      showMore: "Mehr anzeigen",
-      showLess: "Weniger anzeigen",
-      running: "Kontext wird verdichtet…",
-      runningDescription: "Ältere Nachrichten werden zusammengefasst",
     },
   },
   inference: {
@@ -268,13 +225,6 @@ export const chat = {
     generatedTokens: "{{count}} Token",
   },
   activity: {
-    elapsed: {
-      seconds: "{{seconds}} s",
-      minutes: "{{minutes}} min",
-      minutesSeconds: "{{minutes}} min {{seconds}} s",
-      hours: "{{hours}} h",
-      hoursMinutes: "{{hours}} h {{minutes}} min",
-    },
     thinking: "Denkt nach",
     thought: "Nachgedacht",
     thoughts: "Gedanken",
@@ -395,7 +345,6 @@ export const chat = {
     emptyFile: "Diese Datei ist leer.",
     tableRowsShown:
       "Die ersten {{shown}} von {{total}} Zeilen werden angezeigt.",
-    slideOf: "Folie {{current}} von {{total}}",
     previewTitle: "Vorschau von {{name}}",
     projectFiles: "Projektdateien",
     attachProjectFile: "Projektdatei anhängen",
@@ -515,10 +464,6 @@ export const chat = {
       "Einige interaktive Inhalte konnten nicht dargestellt werden. Die lesbare Antwort wird unten angezeigt.",
     unavailableInClient:
       "Die interaktive Oberfläche ist in diesem Client nicht verfügbar.",
-  },
-  richBlocks: {
-    moreSteps_one: "+{{count}} weiterer Schritt",
-    moreSteps_other: "+{{count}} weitere Schritte",
   },
   image: {
     createTitleWithModel: "Bild erstellen · {{model}}",

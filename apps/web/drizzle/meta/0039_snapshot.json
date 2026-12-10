@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d364f201-f239-4fa2-b24e-565bcf5d7113",
+  "id": "6b495337-bdaa-48f3-b2c6-d5308d19bb14",
   "prevId": "71408211-48c4-4c45-90ab-b62bddf3edba",
   "tables": {
     "account": {
@@ -435,13 +435,6 @@
         },
         "read_turn_ended_at": {
           "name": "read_turn_ended_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "archived_at": {
-          "name": "archived_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -942,6 +935,13 @@
         },
         "scheduled_task_name": {
           "name": "scheduled_task_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "mcp_server_ids": {
+          "name": "mcp_server_ids",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
