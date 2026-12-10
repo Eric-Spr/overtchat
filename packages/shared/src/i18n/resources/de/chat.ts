@@ -993,6 +993,8 @@ export const chat = {
       regenerateResponse: "Antwort neu generieren",
       loadingSpeech: "Sprachausgabe wird geladen",
       copyMessage: "Nachricht kopieren",
+      moreMessageActions: "Weitere Nachrichtenaktionen",
+      copyAsProse: "Als Fließtext kopieren",
       stopReading: "Vorlesen stoppen",
       readAloud: "Vorlesen",
     },

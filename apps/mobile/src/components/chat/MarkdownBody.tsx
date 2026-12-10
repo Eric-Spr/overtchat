@@ -1,5 +1,7 @@
+import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useMemo } from "react";
-import { Linking, Text } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   EnrichedMarkdownText,
   type LinkPressEvent,
@@ -11,6 +13,7 @@ import { codeFileLinkName, type CodeExecutionFile } from "@overtchat/shared";
 import { getApiBase, getAuthCookie } from "@/lib/api";
 import { readRichBlock } from "@/lib/chat/rich-blocks";
 import { useTheme } from "@/lib/theme";
+import { toastError, toastSuccess } from "@/lib/toast";
 import {
   applyCitationsToMarkdown,
   CITATION_SCHEME,
@@ -18,6 +21,7 @@ import {
   type SourceLookup,
 } from "@/lib/chat/citations";
 import { separateFileLinks } from "@/lib/chat/code-file-links";
+import { fenceCode, proseCopyText } from "@/lib/chat/code-text";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
 import { RichBlock } from "./RichBlocks";
@@ -33,7 +37,7 @@ const MD4C_FLAGS_NO_MATH = { ...MD4C_FLAGS, latexMath: false };
 // highlighted once, when its fence closes, instead of on every chunk.
 const STREAMING = { codeBlockMode: "progressive", tableMode: "progressive" } as const;
 
-type Variant = "body" | "thinking";
+type Variant = "body" | "reply" | "thinking";
 
 /**
  * Markdown drawn by the platform's own text views, so a long reply or code
@@ -64,6 +68,7 @@ export const MarkdownBody = memo(function MarkdownBody({
   const { save } = useSaveFile();
 
   const formulas = math && variant !== "thinking";
+  const selectable = variant === "reply" && !streaming;
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
   const markdown = useMemo(
     () => separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
@@ -124,9 +129,16 @@ export const MarkdownBody = memo(function MarkdownBody({
               );
               return rich ? <RichBlock block={rich} /> : undefined;
             }
-          : undefined,
+          : selectable
+            ? ({ code, language, isComplete }) => {
+                const prose = isComplete ? proseCopyText(code, language) : null;
+                return prose === null ? undefined : (
+                  <ProseCodeBlock code={code} language={language} prose={prose} />
+                );
+              }
+            : undefined,
     };
-  }, [codeFiles, missingStyle, richBlocks, variant]);
+  }, [codeFiles, missingStyle, richBlocks, variant, selectable]);
 
   // An image inside a sentence, a table or a nested list is drawn natively,
   // so it needs the authed URL of the file it names. A paragraph that holds
@@ -145,15 +157,13 @@ export const MarkdownBody = memo(function MarkdownBody({
     [codeFiles],
   );
 
-
   return (
     <EnrichedMarkdownText
       markdown={markdown}
       markdownStyle={markdownStyle}
       flavor="github"
       md4cFlags={formulas ? MD4C_FLAGS : MD4C_FLAGS_NO_MATH}
-      // The bubble around a reply owns long presses and copying.
-      selectable={false}
+      selectable={selectable}
       enableBlockContextMenu={false}
       enableLinkPreview={false}
       enableTaskListItemToggle={false}
@@ -164,6 +174,41 @@ export const MarkdownBody = memo(function MarkdownBody({
       renderers={renderers}
     />
   );
+});
+
+function ProseCodeBlock({ code, language, prose }: {
+  code: string;
+  language: string;
+  prose: string;
+}) {
+  const { t } = useTranslation();
+  const { colors, fonts } = useTheme();
+  const markdown = useMemo(() => fenceCode(code, language), [code, language]);
+  return (
+    <View>
+      <MarkdownBody text={markdown} />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          void Clipboard.setStringAsync(prose)
+            .then((success) => {
+              if (success) toastSuccess(t("common.states.copied"));
+              else toastError(t("common.errors.generic"));
+            })
+            .catch((error) => toastError(t("common.errors.generic"), error));
+        }}
+        style={styles.proseCopy}
+      >
+        <Text style={{ color: colors.primary, fontFamily: fonts.sansMedium }}>
+          {t("chat.mobile.messages.copyAsProse")}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  proseCopy: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
 });
 
 function buildStyle({
