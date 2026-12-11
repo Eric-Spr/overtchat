@@ -69,13 +69,14 @@ export function ResponseProfilePicker({
               motionClasses.popup,
             )}
           >
-            <Menu.GroupLabel className="px-2.5 pt-1.5 pb-2 text-xs font-medium text-muted-foreground">
-              {t("chat.composer.responseProfile.title")}
-            </Menu.GroupLabel>
             <Menu.RadioGroup
               value={value}
               onValueChange={(next) => onChange(next as ChatResponseProfile)}
             >
+              {/* A group label reads its group's context; outside one it throws. */}
+              <Menu.GroupLabel className="px-2.5 pt-1.5 pb-2 text-xs font-medium text-muted-foreground">
+                {t("chat.composer.responseProfile.title")}
+              </Menu.GroupLabel>
               {CHAT_RESPONSE_PROFILES.map((profile) => {
                 const Icon = PROFILE_ICONS[profile];
                 return (
