@@ -15,6 +15,9 @@ vi.mock("react-native", () => ({
   Linking: { openURL: mocks.openURL },
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
 vi.mock("react-native-enriched-markdown", () => ({
   EnrichedMarkdownText: (props: unknown) => {
     mocks.props = props;
@@ -122,6 +125,12 @@ it("leaves web images and links to the native renderer", () => {
   const { renderers } = render(<MarkdownBody text="" codeFiles={files} />);
   expect(renderers!.image!(image("https://example.org/a.png", "A"))).toBeUndefined();
   expect(renderers!.link!(link("https://example.org", "site"))).toBeUndefined();
+});
+
+it("shows a callout marker as its translated name and keeps the quote", () => {
+  const props = render(<MarkdownBody text={"> [!WARNING]\n> Nicht bestellen."} />);
+  expect(props.markdown).toBe("> **common.markdown.callouts.warning**\n> Nicht bestellen.");
+  expect(props.markdown).not.toContain("[!WARNING]");
 });
 
 it("keeps its handlers when only the text grows, so earlier blocks are not redrawn", () => {
