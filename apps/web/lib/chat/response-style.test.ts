@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UIMessage } from "ai";
-import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME } from "@overtchat/shared";
+import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME, VIEW_SKILL_TOOL_NAME } from "@overtchat/shared";
 import {
   CHAT_RESPONSE_PROFILES,
   VOICE_RESPONSE_STYLE_V1,
@@ -99,6 +99,12 @@ describe("content routing in the profiles", () => {
       expect(text(profile)).toContain(CREATE_DOCUMENT_TOOL_NAME);
       expect(text(profile)).toContain("only if that tool is offered");
       expect(text(profile)).toContain("What the user explicitly asks for always wins");
+    }
+  });
+
+  it("tells the model to load the Interactive UI skill before using it", () => {
+    for (const profile of ["auto", "visual"] as const) {
+      expect(text(profile)).toContain(`call ${VIEW_SKILL_TOOL_NAME} with its id first`);
     }
   });
 
