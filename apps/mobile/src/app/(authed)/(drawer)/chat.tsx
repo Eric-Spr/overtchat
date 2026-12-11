@@ -107,6 +107,7 @@ import {
   useReasoningLevels,
 } from "@/lib/reasoningPreferences";
 import { useOpenUIEnabled, useWebSearchEnabled } from "@/lib/toolPreferences";
+import { setResponseProfile, useResponseProfile } from "@/lib/responseProfilePreferences";
 import { useSpeech } from "@/lib/useSpeech";
 import { useStableEvent } from "@/lib/useStableEvent";
 import { useTheme } from "@/lib/theme";
@@ -321,6 +322,7 @@ function ChatSurface({
   const [shareOpen, setShareOpen] = useState(false);
   const webSearchEnabled = useWebSearchEnabled();
   const openuiEnabled = useOpenUIEnabled();
+  const responseProfile = useResponseProfile();
   const reasoningLevels = useReasoningLevels();
   const pickerRef = useRef<ModelPickerSheetRef>(null);
   const addSheetRef = useRef<BottomSheetModal>(null);
@@ -756,6 +758,7 @@ function ChatSurface({
       questionsSupported: true,
       openuiEnabled,
       forceOpenUI: requestedOpenUI,
+      responseProfile,
       documentsSupported: true,
       codeExecutionSupported: true,
       gmailComposeSupported: true,
@@ -1298,6 +1301,8 @@ function ChatSurface({
         onToggleOpenUIRequested={(next) => {
           if (!voice.busy) setOpenuiRequested(next);
         }}
+        responseProfile={responseProfile}
+        onSelectResponseProfile={setResponseProfile}
         mcpServerCount={mcpServers.length}
         mcpActiveCount={mcpServers.filter((server) => server.active).length}
         mcpUnavailableReason={
