@@ -12,13 +12,18 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
+vi.mock("@expo/vector-icons", () => ({
+  Ionicons: ({ name }: { name: string }) => <i data-icon={name} />,
+}));
 vi.mock("expo-clipboard", () => ({ setStringAsync: mocks.copy }));
 vi.mock("@/lib/toast", () => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("react-native", () => ({
   Linking: { openURL: mocks.openURL },
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children, style }: { children?: ReactNode; style?: unknown }) => (
+    <div data-style={JSON.stringify(style)}>{children}</div>
+  ),
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) =>
     <button onClick={onPress}>{children}</button>,
   StyleSheet: { create: (value: unknown) => value },
@@ -210,26 +215,41 @@ it("draws rich blocks only in a chat reply body", () => {
   props = render(<MarkdownBody text="" variant="thinking" richBlocks />);
   expect(props.renderers!.code?.(codeBlock("verdict", verdict))).toBeUndefined();
 
+  // A plain body still keeps every other fenced block native.
   props = render(<MarkdownBody text="" />);
-  expect(props.renderers!.code).toBeUndefined();
+  expect(props.renderers!.code!(codeBlock("verdict", verdict))).toBeUndefined();
+  expect(props.renderers!.code!(codeBlock("python", "print(1)"))).toBeUndefined();
 });
 
-it("writes a wide table as blocks that fit the screen and keeps a narrow one", () => {
-  const wide = "| Kriterium | Ultraschall | Tabs |\n| --- | --- | --- |\n| Wirkung | löst Belag | chemisch |";
+it("writes a table that is too wide as blocks and keeps one that fits", () => {
+  const wide =
+    "| Kriterium | Ultraschallgerät | Reinigungstabs |\n| --- | --- | --- |\n| Wirkung | löst Belag auch in Ritzen und Ecken | chemisch, je nach Tablette |";
   let props = render(<MarkdownBody text={wide} />);
   expect(props.markdown).toContain("**Wirkung**");
-  expect(props.markdown).toContain("- **Tabs:** chemisch");
+  expect(props.markdown).toContain("- **Reinigungstabs:** chemisch, je nach Tablette");
   expect(props.markdown).not.toContain("| ---");
 
-  const narrow = "| Name | Wert |\n| --- | --- |\n| a | 1 |";
-  props = render(<MarkdownBody text={narrow} />);
-  expect(props.markdown).toBe(narrow);
+  const small = "| Name | Wert | Einheit |\n| --- | --- | --- |\n| a | 1 | kg |";
+  props = render(<MarkdownBody text={small} />);
+  expect(props.markdown).toBe(small);
 });
 
-it("shows a callout marker as its translated name and keeps the quote", () => {
+it("hands an alert quote to the renderer as a callout and draws it with its kind's colour", () => {
   const props = render(<MarkdownBody text={"> [!WARNING]\n> Nicht bestellen."} />);
-  expect(props.markdown).toBe("> **common.markdown.callouts.warning**\n> Nicht bestellen.");
+  expect(props.markdown).toBe("```callout-warning\nNicht bestellen.\n```");
   expect(props.markdown).not.toContain("[!WARNING]");
+
+  const callout = props.renderers!.code!(codeBlock("callout-warning", "Nicht bestellen."));
+  show(callout);
+  expect(container.textContent).toContain("common.markdown.callouts.warning");
+  expect(container.innerHTML).toContain("#F59E0B");
+  expect(container.querySelector("[data-icon=warning-outline]")).not.toBeNull();
+  expect(props.renderers!.code!(codeBlock("python", "print(1)"))).toBeUndefined();
+});
+
+it("leaves quotes in reasoning as written", () => {
+  const text = "> [!WARNING]\n> x";
+  expect(render(<MarkdownBody text={text} variant="thinking" />).markdown).toBe(text);
 });
 
 it("keeps its handlers when only the text grows, so earlier blocks are not redrawn", () => {

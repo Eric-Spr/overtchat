@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useMemo } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
@@ -22,7 +23,7 @@ import {
 } from "@/lib/chat/citations";
 import { separateFileLinks } from "@/lib/chat/code-file-links";
 import { fenceCode, proseCopyText } from "@/lib/chat/code-text";
-import { calloutTitles } from "@/lib/chat/markdown-callouts";
+import { calloutBlocks, calloutKind, type CalloutKind } from "@/lib/chat/markdown-callouts";
 import { stackWideTables } from "@/lib/chat/markdown-tables";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
@@ -68,7 +69,6 @@ export const MarkdownBody = memo(function MarkdownBody({
 }) {
   const { colors, fonts, radii, scheme } = useTheme();
   const { save } = useSaveFile();
-  const { t } = useTranslation();
 
   const formulas = math && variant !== "thinking";
   const selectable = variant === "reply" && !streaming;
@@ -76,16 +76,13 @@ export const MarkdownBody = memo(function MarkdownBody({
   // documents and agent transcripts keep their fenced code.
   const drawsRichBlocks = richBlocks && (variant === "body" || variant === "reply");
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
-  const markdown = useMemo(
-    () =>
-      stackWideTables(
-        calloutTitles(
-          separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
-          (kind) => t(`common.markdown.callouts.${kind}`),
-        ),
-      ),
-    [shown, sourceLookup, t],
-  );
+  const markdown = useMemo(() => {
+    const resolved = separateFileLinks(
+      sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown,
+    );
+    // Reasoning keeps its quotes as written.
+    return stackWideTables(variant === "thinking" ? resolved : calloutBlocks(resolved));
+  }, [shown, sourceLookup, variant]);
   const markdownStyle = useMemo(
     () => buildStyle({ colors, fonts, radii, variant, dark: scheme === "dark" }),
     [colors, fonts, radii, variant, scheme],
@@ -128,33 +125,22 @@ export const MarkdownBody = memo(function MarkdownBody({
     return {
       image: ({ url, altText }) => fileBlock(url, altText),
       link: ({ url, label }) => fileBlock(url, label),
-      // Rich Blocks answer a chat message, so thinking, documents and agent
-      // transcripts keep their fenced code. A block we cannot parse also keeps
-      // the native code block.
-      code:
-        drawsRichBlocks || selectable
-          ? (block: MarkdownCodeBlock) => {
-              if (drawsRichBlocks) {
-                const rich = readRichBlock(
-                  block.language,
-                  block.code,
-                  block.isComplete,
-                );
-                if (rich) return <RichBlock block={rich} />;
-              }
-              if (!selectable) return undefined;
-              const prose = block.isComplete
-                ? proseCopyText(block.code, block.language)
-                : null;
-              return prose === null ? undefined : (
-                <ProseCodeBlock
-                  code={block.code}
-                  language={block.language}
-                  prose={prose}
-                />
-              );
-            }
-          : undefined,
+      // An alert is drawn as a callout. Rich Blocks answer a chat message, so
+      // thinking, documents and agent transcripts keep their fenced code. A
+      // block we cannot read also keeps the native code block.
+      code: (block: MarkdownCodeBlock) => {
+        const kind = calloutKind(block.language);
+        if (kind) return <CalloutBlock kind={kind} body={block.code} />;
+        if (drawsRichBlocks) {
+          const rich = readRichBlock(block.language, block.code, block.isComplete);
+          if (rich) return <RichBlock block={rich} />;
+        }
+        if (!selectable) return undefined;
+        const prose = block.isComplete ? proseCopyText(block.code, block.language) : null;
+        return prose === null ? undefined : (
+          <ProseCodeBlock code={block.code} language={block.language} prose={prose} />
+        );
+      },
     };
   }, [codeFiles, missingStyle, drawsRichBlocks, selectable]);
 
@@ -225,8 +211,50 @@ function ProseCodeBlock({ code, language, prose }: {
   );
 }
 
+/** Accent, tint and title colours of an alert, for each scheme. */
+const CALLOUT_STYLE: Record<
+  CalloutKind,
+  { icon: keyof typeof Ionicons.glyphMap; bar: string; light: string; dark: string }
+> = {
+  note: { icon: "information-circle-outline", bar: "#3B82F6", light: "#1D4ED8", dark: "#93C5FD" },
+  tip: { icon: "bulb-outline", bar: "#22C55E", light: "#15803D", dark: "#86EFAC" },
+  important: { icon: "alert-circle-outline", bar: "#A855F7", light: "#7E22CE", dark: "#D8B4FE" },
+  warning: { icon: "warning-outline", bar: "#F59E0B", light: "#B45309", dark: "#FCD34D" },
+  caution: { icon: "close-circle-outline", bar: "#EF4444", light: "#B91C1C", dark: "#FCA5A5" },
+};
+
+/**
+ * An alert from a reply: a coloured bar and tint, the kind's icon and
+ * translated name, and the body drawn as Markdown.
+ */
+function CalloutBlock({ kind, body }: { kind: CalloutKind; body: string }) {
+  const { t } = useTranslation();
+  const { fonts, radii, scheme } = useTheme();
+  const style = CALLOUT_STYLE[kind];
+  const title = scheme === "dark" ? style.dark : style.light;
+  const name = t(`common.markdown.callouts.${kind}`);
+  return (
+    <View
+      accessible
+      accessibilityLabel={name}
+      style={[
+        styles.callout,
+        { borderLeftColor: style.bar, backgroundColor: `${style.bar}1F`, borderRadius: radii.sm },
+      ]}
+    >
+      <View style={styles.calloutHeading}>
+        <Ionicons name={style.icon} size={18} color={title} />
+        <Text style={{ color: title, fontFamily: fonts.sansSemiBold, fontSize: 15 }}>{name}</Text>
+      </View>
+      <MarkdownBody text={body} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   proseCopy: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44 },
+  callout: { borderLeftWidth: 4, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 2, marginVertical: 6 },
+  calloutHeading: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
 });
 
 function buildStyle({
