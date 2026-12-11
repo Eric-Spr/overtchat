@@ -22,6 +22,7 @@ import {
 } from "@/lib/chat/citations";
 import { separateFileLinks } from "@/lib/chat/code-file-links";
 import { fenceCode, proseCopyText } from "@/lib/chat/code-text";
+import { stackWideTables } from "@/lib/chat/markdown-tables";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
 import { RichBlock } from "./RichBlocks";
@@ -74,7 +75,10 @@ export const MarkdownBody = memo(function MarkdownBody({
   const drawsRichBlocks = richBlocks && (variant === "body" || variant === "reply");
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
   const markdown = useMemo(
-    () => separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
+    () =>
+      stackWideTables(
+        separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
+      ),
     [shown, sourceLookup],
   );
   const markdownStyle = useMemo(
