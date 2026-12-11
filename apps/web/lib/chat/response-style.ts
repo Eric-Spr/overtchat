@@ -32,9 +32,40 @@ ${ROUTING_V1}
 Prefer ${OPENUI_PRESENT_TOOL_NAME}, when it is offered, for numeric data with trends or comparisons across several values. Keep simple answers in concise Markdown without cards, charts, emojis or decoration.`,
 } as const;
 
-const RESPONSE_PROFILE_IDS = Object.fromEntries(
-  CHAT_RESPONSE_PROFILES.map((profile) => [`${profile}-v1`, profile]),
-) as Record<string, ChatResponseProfile>;
+// v2: Interactive UI, when the user turned it on for the message, outranks the
+// profile. In v1 the profile said "a Markdown table, even when present_openui is
+// offered", and a model read that as overriding the user's own choice.
+const PRECEDENCE_V2 = `The instructions of Interactive UI, when this message carries them (the user turned it on), decide the format of the main content; use the choices below only for what they leave open.`;
+
+const ROUTING_V2 = `Choose the format by content. What the user explicitly asks for always wins. ${PRECEDENCE_V2}
+- Ordinary explanation or short answer: concise Markdown.
+- Two or more comparable options or values: a compact Markdown table.
+- A procedure with more than two steps: numbered steps.
+- An important note, prerequisite or risk: one short callout (> [!NOTE] or > [!WARNING] on its own line, then the body).
+- Architecture or data flow with more than three nodes: a Mermaid code block.
+- Charts, trends, dashboards, KPI cards or forms the user can interact with: ${OPENUI_PRESENT_TOOL_NAME}, only if the interactive_ui skill is listed or loaded (call ${VIEW_SKILL_TOOL_NAME} with its id first if it is not loaded yet); then follow its rules, make the call the whole reply and do not repeat its content in Markdown. Otherwise use a Markdown table.
+- A substantial standalone result the user will keep, revise or download (a report, plan, letter, long code file, web page; roughly 300 words or more): ${CREATE_DOCUMENT_TOOL_NAME}, only if that tool is offered; put the full content in the document and reply with one or two sentences. Otherwise answer in chat.`;
+
+const RESPONSE_PROFILE_TEXT_V2 = {
+  auto: `For this response only: lead with the answer, without a preamble or a closing recap.
+${ROUTING_V2}
+Use short headings and bullets where they aid scanning, and keep prose paragraphs to at most two sentences. Never add cards, charts, callouts, emojis or decoration to a simple answer.`,
+  brief: `For this response only: lead with the direct answer. Use at most five short bullets or five short sentences, whichever is clearer. Include only essential caveats and next steps. Omit headings, tables, callouts, diagrams and a closing recap, and do not call ${OPENUI_PRESENT_TOOL_NAME} or ${CREATE_DOCUMENT_TOOL_NAME}, unless the user explicitly asks for them. ${PRECEDENCE_V2}`,
+  technical: `For this response only: be precise and implementation-oriented. State material assumptions and constraints, use exact identifiers and paths, put commands, configuration and code in fenced blocks with language tags, and use numbered steps for procedures. Compare two or more technical options or trade-offs in a compact Markdown table. Use a Mermaid block only for architecture or data flow with more than three nodes. Use ${CREATE_DOCUMENT_TOOL_NAME} only for a complete standalone file or specification, and do not call ${OPENUI_PRESENT_TOOL_NAME} unless the user asks for an interactive interface. ${PRECEDENCE_V2} Keep explanations concise, mark uncertainty explicitly, and omit generic introductions and closing recaps.`,
+  visual: `For this response only: make the answer easy to scan and use richer presentation wherever it adds value. Lead with the answer and use short headings and bullets.
+${ROUTING_V2}
+Prefer ${OPENUI_PRESENT_TOOL_NAME}, when it is offered, for numeric data with trends or comparisons across several values. Keep simple answers in concise Markdown without cards, charts, emojis or decoration.`,
+} as const;
+
+/** Every released instruction by its stored id. Versions never change once released. */
+const RESPONSE_PROFILE_TEXT: Record<string, string> = Object.fromEntries(
+  CHAT_RESPONSE_PROFILES.flatMap((profile) => [
+    [`${profile}-v1`, RESPONSE_PROFILE_TEXT_V1[profile]],
+    [`${profile}-v2`, RESPONSE_PROFILE_TEXT_V2[profile]],
+  ]),
+);
+/** The version a new turn is stored with. */
+const CURRENT_PROFILE_VERSION = "v2";
 
 function responseStylePart(text: string) {
   return {
@@ -55,7 +86,7 @@ export function withTurnResponseStyle(
   if (style === "voice") {
     metadata.responseStyle = "voice-v1";
   } else if (profile) {
-    metadata.responseProfile = `${profile}-v1`;
+    metadata.responseProfile = `${profile}-${CURRENT_PROFILE_VERSION}`;
   }
   const rest = { ...message };
   delete rest.metadata;
@@ -73,9 +104,8 @@ export function withResponseStyle(messages: UIMessage[]): UIMessage[] {
       parts.push(responseStylePart(VOICE_RESPONSE_STYLE_V1));
     }
     const profileId = metadata?.responseProfile;
-    if (typeof profileId === "string" && Object.hasOwn(RESPONSE_PROFILE_IDS, profileId)) {
-      const profile = RESPONSE_PROFILE_IDS[profileId];
-      parts.push(responseStylePart(RESPONSE_PROFILE_TEXT_V1[profile]));
+    if (typeof profileId === "string" && Object.hasOwn(RESPONSE_PROFILE_TEXT, profileId)) {
+      parts.push(responseStylePart(RESPONSE_PROFILE_TEXT[profileId]));
     }
     return parts.length === message.parts.length ? message : { ...message, parts };
   });

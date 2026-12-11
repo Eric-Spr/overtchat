@@ -17,7 +17,7 @@ const user = (id: string): UIMessage => ({
 describe("per-turn response presentation", () => {
   it.each(CHAT_RESPONSE_PROFILES)("versions and reconstructs the %s profile on its original turn", (profile) => {
     const styled = withTurnResponseStyle(user(profile), "text", profile);
-    expect(styled.metadata).toEqual({ responseProfile: `${profile}-v1` });
+    expect(styled.metadata).toEqual({ responseProfile: `${profile}-v2` });
     expect(styled.parts).toEqual(user(profile).parts);
 
     const reconstructed = withResponseStyle([styled]);
@@ -75,7 +75,7 @@ describe("per-turn response presentation", () => {
     );
 
     expect(styled.metadata).toEqual({
-      responseProfile: "technical-v1",
+      responseProfile: "technical-v2",
       requestId: "client-id",
     });
   });
@@ -109,7 +109,33 @@ describe("content routing in the profiles", () => {
   });
 
   it("keeps plain comparisons in Markdown tables", () => {
-    expect(text("auto")).toContain("even when present_openui is offered");
+    expect(text("auto")).toContain("a compact Markdown table");
+  });
+
+  it("lets Interactive UI, when the message carries it, outrank every profile", () => {
+    // The first version said "a Markdown table, even when present_openui is
+    // offered", and a model took that to override the user's own choice.
+    for (const profile of CHAT_RESPONSE_PROFILES) {
+      expect(text(profile)).toContain("The instructions of Interactive UI");
+      expect(text(profile)).toContain("decide the format of the main content");
+      expect(text(profile)).not.toContain("even when present_openui is offered");
+    }
+  });
+
+  it("still rebuilds turns stored with the first version exactly as they were", () => {
+    const stored = (profile: string) => ({
+      ...user(profile),
+      metadata: { responseProfile: `${profile}-v1` },
+    });
+    const old = withResponseStyle([stored("auto")])[0]!.parts.at(-1) as { text: string };
+    expect(old.text).toContain("even when present_openui is offered");
+    expect(old.text).not.toContain("The instructions of Interactive UI");
+    for (const profile of CHAT_RESPONSE_PROFILES) {
+      expect(withResponseStyle([stored(profile)])[0]!.parts).toHaveLength(2);
+    }
+    // A turn stored with v1 and one stored now differ only in the text.
+    const now = withTurnResponseStyle(user("auto"), "text", "auto");
+    expect(now.metadata).toEqual({ responseProfile: "auto-v2" });
   });
 
   it("keeps brief and technical away from interactive UI unless asked", () => {
