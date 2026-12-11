@@ -212,6 +212,7 @@ it("draws rich blocks only in a chat reply body", () => {
 
   props = render(<MarkdownBody text="" />);
   expect(props.renderers!.code).toBeUndefined();
+});
 
 it("writes a wide table as blocks that fit the screen and keeps a narrow one", () => {
   const wide = "| Kriterium | Ultraschall | Tabs |\n| --- | --- | --- |\n| Wirkung | löst Belag | chemisch |";
