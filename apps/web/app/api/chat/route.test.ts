@@ -2820,7 +2820,7 @@ describe("chat route setup boundary", () => {
       userMessage: {
         id: "user-message",
         parts: messages[0].parts,
-        metadata: { responseProfile: "brief-v1" },
+        metadata: { responseProfile: "brief-v2" },
       },
     }));
     expect(JSON.stringify(mocks.convertToModelMessages.mock.calls[0][0])).toContain("at most five short bullets");
