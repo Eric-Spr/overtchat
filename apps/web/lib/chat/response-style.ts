@@ -1,7 +1,11 @@
 import type { UIMessage } from "ai";
-import { CREATE_DOCUMENT_TOOL_NAME, OPENUI_PRESENT_TOOL_NAME, VIEW_SKILL_TOOL_NAME } from "@overtchat/shared";
-
-import { CHAT_RESPONSE_PROFILES, type ChatResponseProfile } from "@overtchat/shared";
+import {
+  CHAT_RESPONSE_PROFILES,
+  CREATE_DOCUMENT_TOOL_NAME,
+  OPENUI_PRESENT_TOOL_NAME,
+  VIEW_SKILL_TOOL_NAME,
+  type ChatResponseProfile,
+} from "@overtchat/shared";
 
 // The ids are shared with the mobile client; the instructions stay on the server.
 export { CHAT_RESPONSE_PROFILES, isChatResponseProfile, type ChatResponseProfile } from "@overtchat/shared";
