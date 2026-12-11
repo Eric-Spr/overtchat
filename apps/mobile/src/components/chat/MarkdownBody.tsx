@@ -24,9 +24,10 @@ import {
 import { separateFileLinks } from "@/lib/chat/code-file-links";
 import { fenceCode, proseCopyText } from "@/lib/chat/code-text";
 import { calloutBlocks, calloutKind, type CalloutKind } from "@/lib/chat/markdown-callouts";
-import { stackWideTables } from "@/lib/chat/markdown-tables";
+import { readTable, tableBlocks, type ParsedTable } from "@/lib/chat/markdown-tables";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
+import { MarkdownTable } from "./MarkdownTable";
 import { RichBlock } from "./RichBlocks";
 
 const NO_FILES: ReadonlyMap<string, CodeExecutionFile> = new Map();
@@ -40,7 +41,8 @@ const MD4C_FLAGS_NO_MATH = { ...MD4C_FLAGS, latexMath: false };
 // highlighted once, when its fence closes, instead of on every chunk.
 const STREAMING = { codeBlockMode: "progressive", tableMode: "progressive" } as const;
 
-type Variant = "body" | "reply" | "thinking";
+/** `cell` is the text of one table cell: compact, with no space around it. */
+type Variant = "body" | "reply" | "thinking" | "cell";
 
 /**
  * Markdown drawn by the platform's own text views, so a long reply or code
@@ -80,8 +82,10 @@ export const MarkdownBody = memo(function MarkdownBody({
     const resolved = separateFileLinks(
       sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown,
     );
-    // Reasoning keeps its quotes as written.
-    return stackWideTables(variant === "thinking" ? resolved : calloutBlocks(resolved));
+    // Reasoning keeps its quotes and tables as written, and a cell holds neither.
+    return variant === "thinking" || variant === "cell"
+      ? resolved
+      : tableBlocks(calloutBlocks(resolved));
   }, [shown, sourceLookup, variant]);
   const markdownStyle = useMemo(
     () => buildStyle({ colors, fonts, radii, variant, dark: scheme === "dark" }),
@@ -129,6 +133,8 @@ export const MarkdownBody = memo(function MarkdownBody({
       // thinking, documents and agent transcripts keep their fenced code. A
       // block we cannot read also keeps the native code block.
       code: (block: MarkdownCodeBlock) => {
+        const table = readTable(block.language, block.code);
+        if (table) return <TableBlock table={table} />;
         const kind = calloutKind(block.language);
         if (kind) return <CalloutBlock kind={kind} body={block.code} />;
         if (drawsRichBlocks) {
@@ -257,6 +263,16 @@ const styles = StyleSheet.create({
   calloutHeading: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
 });
 
+/** A reply's table; a cell that holds Markdown is drawn by the Markdown view itself. */
+function TableBlock({ table }: { table: ParsedTable }) {
+  return (
+    <MarkdownTable
+      table={table}
+      renderCell={(text) => <MarkdownBody text={text} variant="cell" math={false} />}
+    />
+  );
+}
+
 function buildStyle({
   colors,
   fonts,
@@ -271,9 +287,10 @@ function buildStyle({
   dark: boolean;
 }): MarkdownStyle {
   const thinking = variant === "thinking";
+  const cell = variant === "cell";
   const color = thinking ? colors.mutedForeground : colors.foreground;
-  const fontSize = thinking ? 13 : 16;
-  const lineHeight = thinking ? 20 : 24;
+  const fontSize = thinking ? 13 : cell ? 14 : 16;
+  const lineHeight = thinking ? 20 : cell ? 20 : 24;
   const text = { color, fontFamily: fonts.sansRegular, fontSize, lineHeight };
   const heading = (
     size: number,
@@ -292,7 +309,7 @@ function buildStyle({
     marginBottom,
   });
   return {
-    paragraph: { ...text, marginTop: 0, marginBottom: 12 },
+    paragraph: { ...text, marginTop: 0, marginBottom: cell ? 0 : 12 },
     // Steps clear enough to tell a section from a paragraph at a glance.
     // Reasoning keeps its compact headings.
     h1: thinking ? heading(22, 28, 12, 8) : heading(25, 31, 22, 10),
