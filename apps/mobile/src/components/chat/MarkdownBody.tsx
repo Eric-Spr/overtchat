@@ -22,6 +22,7 @@ import {
 } from "@/lib/chat/citations";
 import { separateFileLinks } from "@/lib/chat/code-file-links";
 import { fenceCode, proseCopyText } from "@/lib/chat/code-text";
+import { calloutTitles } from "@/lib/chat/markdown-callouts";
 import { stackWideTables } from "@/lib/chat/markdown-tables";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
@@ -67,6 +68,7 @@ export const MarkdownBody = memo(function MarkdownBody({
 }) {
   const { colors, fonts, radii, scheme } = useTheme();
   const { save } = useSaveFile();
+  const { t } = useTranslation();
 
   const formulas = math && variant !== "thinking";
   const selectable = variant === "reply" && !streaming;
@@ -77,9 +79,12 @@ export const MarkdownBody = memo(function MarkdownBody({
   const markdown = useMemo(
     () =>
       stackWideTables(
-        separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
+        calloutTitles(
+          separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
+          (kind) => t(`common.markdown.callouts.${kind}`),
+        ),
       ),
-    [shown, sourceLookup],
+    [shown, sourceLookup, t],
   );
   const markdownStyle = useMemo(
     () => buildStyle({ colors, fonts, radii, variant, dark: scheme === "dark" }),

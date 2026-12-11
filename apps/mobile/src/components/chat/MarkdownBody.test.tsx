@@ -226,6 +226,12 @@ it("writes a wide table as blocks that fit the screen and keeps a narrow one", (
   expect(props.markdown).toBe(narrow);
 });
 
+it("shows a callout marker as its translated name and keeps the quote", () => {
+  const props = render(<MarkdownBody text={"> [!WARNING]\n> Nicht bestellen."} />);
+  expect(props.markdown).toBe("> **common.markdown.callouts.warning**\n> Nicht bestellen.");
+  expect(props.markdown).not.toContain("[!WARNING]");
+});
+
 it("keeps its handlers when only the text grows, so earlier blocks are not redrawn", () => {
   const before = render(<MarkdownBody text="one" codeFiles={files} />);
   const after = render(<MarkdownBody text="one two" codeFiles={files} />);
