@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
-import { Linking, Text } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   EnrichedMarkdownText,
   type LinkPressEvent,
@@ -16,7 +17,7 @@ import {
   type SourceLookup,
 } from "@/lib/chat/citations";
 import { separateFileLinks } from "@/lib/chat/code-file-links";
-import { calloutTitles } from "@/lib/chat/markdown-callouts";
+import { calloutBlocks, calloutKind, type CalloutKind } from "@/lib/chat/markdown-callouts";
 import { holdTrailingDollar } from "@/lib/chat/streaming-math";
 import { CodeExecutionFiles, useSaveFile } from "./CodeExecutionFiles";
 
@@ -57,18 +58,16 @@ export const MarkdownBody = memo(function MarkdownBody({
 }) {
   const { colors, fonts, radii, scheme } = useTheme();
   const { save } = useSaveFile();
-  const { t } = useTranslation();
 
   const formulas = math && variant !== "thinking";
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
-  const markdown = useMemo(
-    () =>
-      calloutTitles(
-        separateFileLinks(sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown),
-        (kind) => t(`common.markdown.callouts.${kind}`),
-      ),
-    [shown, sourceLookup, t],
-  );
+  const markdown = useMemo(() => {
+    const resolved = separateFileLinks(
+      sourceLookup ? applyCitationsToMarkdown(shown, sourceLookup) : shown,
+    );
+    // Reasoning keeps its quotes as written.
+    return variant === "thinking" ? resolved : calloutBlocks(resolved);
+  }, [shown, sourceLookup, variant]);
   const markdownStyle = useMemo(
     () => buildStyle({ colors, fonts, radii, variant, dark: scheme === "dark" }),
     [colors, fonts, radii, variant, scheme],
@@ -111,6 +110,10 @@ export const MarkdownBody = memo(function MarkdownBody({
     return {
       image: ({ url, altText }) => fileBlock(url, altText),
       link: ({ url, label }) => fileBlock(url, label),
+      code: ({ language, code }) => {
+        const kind = calloutKind(language);
+        return kind ? <CalloutBlock kind={kind} body={code} /> : undefined;
+      },
     };
   }, [codeFiles, missingStyle]);
 
@@ -131,6 +134,51 @@ export const MarkdownBody = memo(function MarkdownBody({
       renderers={renderers}
     />
   );
+});
+
+/** Accent, tint and title colours of an alert, for each scheme. */
+const CALLOUT_STYLE: Record<
+  CalloutKind,
+  { icon: keyof typeof Ionicons.glyphMap; bar: string; light: string; dark: string }
+> = {
+  note: { icon: "information-circle-outline", bar: "#3B82F6", light: "#1D4ED8", dark: "#93C5FD" },
+  tip: { icon: "bulb-outline", bar: "#22C55E", light: "#15803D", dark: "#86EFAC" },
+  important: { icon: "alert-circle-outline", bar: "#A855F7", light: "#7E22CE", dark: "#D8B4FE" },
+  warning: { icon: "warning-outline", bar: "#F59E0B", light: "#B45309", dark: "#FCD34D" },
+  caution: { icon: "close-circle-outline", bar: "#EF4444", light: "#B91C1C", dark: "#FCA5A5" },
+};
+
+/**
+ * An alert from a reply: a coloured bar and tint, the kind's icon and
+ * translated name, and the body drawn as Markdown.
+ */
+function CalloutBlock({ kind, body }: { kind: CalloutKind; body: string }) {
+  const { t } = useTranslation();
+  const { fonts, radii, scheme } = useTheme();
+  const style = CALLOUT_STYLE[kind];
+  const title = scheme === "dark" ? style.dark : style.light;
+  const name = t(`common.markdown.callouts.${kind}`);
+  return (
+    <View
+      accessible
+      accessibilityLabel={name}
+      style={[
+        calloutStyles.box,
+        { borderLeftColor: style.bar, backgroundColor: `${style.bar}1F`, borderRadius: radii.sm },
+      ]}
+    >
+      <View style={calloutStyles.heading}>
+        <Ionicons name={style.icon} size={18} color={title} />
+        <Text style={{ color: title, fontFamily: fonts.sansSemiBold, fontSize: 15 }}>{name}</Text>
+      </View>
+      <MarkdownBody text={body} />
+    </View>
+  );
+}
+
+const calloutStyles = StyleSheet.create({
+  box: { borderLeftWidth: 4, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 2, marginVertical: 6 },
+  heading: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
 });
 
 function buildStyle({

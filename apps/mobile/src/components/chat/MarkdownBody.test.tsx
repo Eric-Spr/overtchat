@@ -14,6 +14,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-native", () => ({
   Linking: { openURL: mocks.openURL },
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  View: ({ children, style }: { children?: ReactNode; style?: unknown }) => (
+    <div data-style={JSON.stringify(style)}>{children}</div>
+  ),
+  StyleSheet: { create: (value: unknown) => value },
+}));
+vi.mock("@expo/vector-icons", () => ({
+  Ionicons: ({ name }: { name: string }) => <i data-icon={name} />,
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -74,6 +81,8 @@ const image = (url: string, altText: string) =>
   ({ kind: "image", id: "i", placement: "root", url, altText, title: "", occurrenceId: "o" }) as const;
 const link = (url: string, label: string) =>
   ({ kind: "link", id: "l", placement: "root", url, label, title: "" }) as const;
+const codeBlock = (language: string, code: string) =>
+  ({ kind: "code", id: "c", placement: "root", language, code, isComplete: true }) as const;
 
 it("turns a citation into a link that opens its source", () => {
   const props = render(
@@ -127,10 +136,22 @@ it("leaves web images and links to the native renderer", () => {
   expect(renderers!.link!(link("https://example.org", "site"))).toBeUndefined();
 });
 
-it("shows a callout marker as its translated name and keeps the quote", () => {
+it("hands an alert quote to the renderer as a callout and draws it with its kind's colour", () => {
   const props = render(<MarkdownBody text={"> [!WARNING]\n> Nicht bestellen."} />);
-  expect(props.markdown).toBe("> **common.markdown.callouts.warning**\n> Nicht bestellen.");
+  expect(props.markdown).toBe("```callout-warning\nNicht bestellen.\n```");
   expect(props.markdown).not.toContain("[!WARNING]");
+
+  const callout = props.renderers!.code!(codeBlock("callout-warning", "Nicht bestellen."));
+  show(callout);
+  expect(container.textContent).toContain("common.markdown.callouts.warning");
+  expect(container.innerHTML).toContain("#F59E0B");
+  expect(container.querySelector("[data-icon=warning-outline]")).not.toBeNull();
+  expect(props.renderers!.code!(codeBlock("python", "print(1)"))).toBeUndefined();
+});
+
+it("leaves quotes in reasoning as written", () => {
+  const text = "> [!WARNING]\n> x";
+  expect(render(<MarkdownBody text={text} variant="thinking" />).markdown).toBe(text);
 });
 
 it("keeps its handlers when only the text grows, so earlier blocks are not redrawn", () => {
