@@ -1,11 +1,9 @@
 import type { UIMessage } from "ai";
 
-export const CHAT_RESPONSE_PROFILES = ["auto", "brief", "technical", "visual"] as const;
-export type ChatResponseProfile = (typeof CHAT_RESPONSE_PROFILES)[number];
+import { CHAT_RESPONSE_PROFILES, type ChatResponseProfile } from "@overtchat/shared";
 
-export function isChatResponseProfile(value: unknown): value is ChatResponseProfile {
-  return typeof value === "string" && (CHAT_RESPONSE_PROFILES as readonly string[]).includes(value);
-}
+// The ids are shared with the mobile client; the instructions stay on the server.
+export { CHAT_RESPONSE_PROFILES, isChatResponseProfile, type ChatResponseProfile } from "@overtchat/shared";
 
 // Released versions are frozen: changing an instruction requires a new "-vN" id.
 export const VOICE_RESPONSE_STYLE_V1 = "For this response only: your answer will be spoken aloud. Keep it concise, natural, and easy to follow when heard, unless the user asks for detail. Avoid unnecessary visual formatting or reading raw URLs. Still provide requested code, sources, and other useful material in the chat. If a likely speech transcription error changes the meaning, ask a brief clarifying question.";

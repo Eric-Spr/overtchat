@@ -6,10 +6,11 @@ import {
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import { SheetBackdrop, SheetHandle } from "@/components/ui/SheetChrome";
-import { forwardRef, useCallback } from "react";
+import { forwardRef, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CHAT_RESPONSE_PROFILES, type ChatResponseProfile } from "@overtchat/shared";
 import { useTheme } from "@/lib/theme";
 
 export type AddToChatSheetRef = BottomSheetModal;
@@ -35,6 +36,9 @@ export const AddToChatSheet = forwardRef<
     openuiUnavailableReason?: string;
     openuiRequested?: boolean;
     onToggleOpenUIRequested?: (next: boolean) => void;
+    /** The reply style this device asks for; the row is hidden without a handler. */
+    responseProfile?: ChatResponseProfile;
+    onSelectResponseProfile?: (profile: ChatResponseProfile) => void;
     /** How many MCP servers the user may use; the row is hidden at zero. */
     mcpServerCount?: number;
     mcpActiveCount?: number;
@@ -54,6 +58,8 @@ export const AddToChatSheet = forwardRef<
     openuiUnavailableReason = "",
     openuiRequested = false,
     onToggleOpenUIRequested,
+    responseProfile = "auto",
+    onSelectResponseProfile,
     mcpServerCount = 0,
     mcpActiveCount = 0,
     mcpUnavailableReason,
@@ -65,6 +71,7 @@ export const AddToChatSheet = forwardRef<
   const { colors, radii, fonts } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const [profilesOpen, setProfilesOpen] = useState(false);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -241,6 +248,114 @@ export const AddToChatSheet = forwardRef<
             thumbColor={colors.background}
           />
         </View>
+        {onSelectResponseProfile ? (
+          <View
+            style={[
+              styles.profileBox,
+              { backgroundColor: colors.muted, borderRadius: radii.lg },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: profilesOpen }}
+              onPress={() => setProfilesOpen((open) => !open)}
+              style={({ pressed }) => [
+                styles.toggleRow,
+                { opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Ionicons
+                name="sparkles-outline"
+                size={18}
+                color={colors.popoverForeground}
+              />
+              <View style={styles.toggleCopy}>
+                <Text
+                  style={[
+                    styles.toggleLabel,
+                    {
+                      color: colors.popoverForeground,
+                      fontFamily: fonts.sansMedium,
+                    },
+                  ]}
+                >
+                  {t("chat.composer.responseProfile.title")}
+                </Text>
+                <Text
+                  style={[
+                    styles.unavailableLabel,
+                    {
+                      color: colors.mutedForeground,
+                      fontFamily: fonts.sansRegular,
+                    },
+                  ]}
+                >
+                  {t(`chat.composer.responseProfile.profiles.${responseProfile}.label`)}
+                </Text>
+              </View>
+              <Ionicons
+                name={profilesOpen ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={colors.mutedForeground}
+              />
+            </Pressable>
+            {profilesOpen
+              ? CHAT_RESPONSE_PROFILES.map((profile) => {
+                  const selected = profile === responseProfile;
+                  return (
+                    <Pressable
+                      key={profile}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={t(
+                        `chat.composer.responseProfile.profiles.${profile}.label`,
+                      )}
+                      onPress={() => {
+                        onSelectResponseProfile(profile);
+                        setProfilesOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.profileOption,
+                        { opacity: pressed ? 0.85 : 1 },
+                      ]}
+                    >
+                      <View style={styles.toggleCopy}>
+                        <Text
+                          style={[
+                            styles.toggleLabel,
+                            {
+                              color: colors.popoverForeground,
+                              fontFamily: selected ? fonts.sansSemiBold : fonts.sansMedium,
+                            },
+                          ]}
+                        >
+                          {t(`chat.composer.responseProfile.profiles.${profile}.label`)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.unavailableLabel,
+                            {
+                              color: colors.mutedForeground,
+                              fontFamily: fonts.sansRegular,
+                            },
+                          ]}
+                        >
+                          {t(`chat.composer.responseProfile.profiles.${profile}.description`)}
+                        </Text>
+                      </View>
+                      {selected ? (
+                        <Ionicons
+                          name="checkmark"
+                          size={18}
+                          color={colors.popoverForeground}
+                        />
+                      ) : null}
+                    </Pressable>
+                  );
+                })
+              : null}
+          </View>
+        ) : null}
         {mcpServerCount > 0 ? (
           <Pressable
             accessibilityRole="button"
@@ -345,6 +460,15 @@ const styles = StyleSheet.create({
   },
   tileLabel: { fontSize: 13 },
   toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  profileBox: { overflow: "hidden" },
+  profileOption: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
