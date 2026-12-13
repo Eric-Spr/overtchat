@@ -497,11 +497,19 @@ export const chats = sqliteTable(
     // text so the chat still says where it came from once the task, or the
     // record of that run, is gone.
     scheduledTaskName: text("scheduled_task_name"),
+    // The MCP servers the user chose for this chat. Null until they choose,
+    // and the chat then follows the servers they have on in their settings.
+    mcpServerIds: text("mcp_server_ids", { mode: "json" }).$type<string[]>(),
     kind: text("kind", { enum: CHAT_KINDS })
       .$type<ChatKind>()
       .default("text")
       .notNull(),
     activeStreamId: text("active_stream_id"),
+    // When the latest reply ended, and when the owner last had the chat in
+    // front of them. A reply newer than the last look is unread. Kept apart
+    // from `updatedAt`, which renames and moves also change.
+    lastReplyAt: integer("last_reply_at", { mode: "timestamp_ms" }),
+    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
@@ -994,6 +1002,9 @@ export const mcpServers = sqliteTable("mcp_servers", {
     .default("everyone")
     .notNull(),
   config: text("config", { mode: "json" }).$type<McpServerConfig>().notNull(),
+  // Tools of the server an administrator switched off, by the names the
+  // server gives them. Nobody's chats are given these.
+  disabledTools: text("disabled_tools", { mode: "json" }).$type<string[]>(),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),
