@@ -77,15 +77,17 @@ export function requiredOutputLimitMiddleware(
   };
 }
 
+/** A plain object, not an array; `Array.isArray` alone does not exclude a readonly array. */
+function isPlainObject(
+  value: unknown,
+): value is { type?: unknown; budgetTokens?: unknown } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function fixedThinkingBudget(options: ProviderOptions | undefined): number {
   for (const values of Object.values(options ?? {})) {
     const thinking = values.thinking;
-    if (
-      thinking &&
-      typeof thinking === "object" &&
-      !Array.isArray(thinking) &&
-      thinking.type === "enabled"
-    ) {
+    if (isPlainObject(thinking) && thinking.type === "enabled") {
       const budget = thinking.budgetTokens;
       // 1024 is what the SDK sends when thinking is on without a budget.
       return typeof budget === "number" && budget > 0 ? budget : 1024;
