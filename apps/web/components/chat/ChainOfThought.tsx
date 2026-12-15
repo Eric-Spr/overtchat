@@ -74,12 +74,7 @@ import { ScheduledTaskStep } from "./ScheduledTaskStep";
 import { ThinkingContent } from "./ThinkingContent";
 import { ElapsedChip } from "./ResponseTimer";
 import { serverUrl } from "@/lib/api-url";
-import { useLocalStorage } from "@/lib/useLocalStorage";
-import {
-  DEFAULT_EXPAND_THINKING,
-  EXPAND_THINKING_STORAGE_KEY,
-  useActivityPanelPreference,
-} from "@/lib/chat/activity-expansion";
+import { useActivityPanelPreference } from "@/lib/chat/activity-expansion";
 
 type ReasoningPart = { type: "reasoning"; text: string; state?: string };
 export type ActivityPart =
@@ -144,10 +139,6 @@ export function ChainOfThought({
 }) {
   const { t } = useTranslation();
   const [activityPanel] = useActivityPanelPreference();
-  const [expandThinking] = useLocalStorage<boolean>(
-    EXPAND_THINKING_STORAGE_KEY,
-    DEFAULT_EXPAND_THINKING,
-  );
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? (activityPanel === "always" || (activityPanel === "live" && streaming));
   const [thoughtOverrides, setThoughtOverrides] = useState<Record<number, boolean>>({});
@@ -214,7 +205,7 @@ export function ChainOfThought({
   const onlyThought = steps.length === 1 && firstStep && isReasoning(firstStep.part)
     ? { part: firstStep.part, index: firstStep.index }
     : null;
-  const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? expandThinking : open;
+  const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? false : open;
 
   function setThoughtOpen(index: number, next: boolean) {
     setThoughtOverrides((previous) => ({ ...previous, [index]: next }));
@@ -273,7 +264,7 @@ export function ChainOfThought({
                   key={index}
                   part={part}
                   isLast={i === steps.length - 1}
-                  thoughtOpen={thoughtOverrides[index] ?? expandThinking}
+                  thoughtOpen={thoughtOverrides[index] ?? false}
                   onThoughtToggle={(next) => setThoughtOpen(index, next)}
                 />
               ))}
