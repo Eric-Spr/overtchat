@@ -64,6 +64,7 @@ import { CodeFileLink, CodeFilesProvider } from "./CodeExecutionFiles";
 import { DocumentCard } from "./DocumentCard";
 import { GeneratedImageCard } from "./GeneratedImageCard";
 import { GmailEmailCard } from "./GmailEmailCard";
+import { LINK_SAFETY } from "./LinkSafetyDialog";
 import { MemoryArtifact } from "./MemoryArtifact";
 import { OpenUICard } from "./OpenUICard";
 import { QuestionCard } from "./QuestionCard";
@@ -362,6 +363,7 @@ function AssistantBubble({
                     components={citationComponents}
                     isAnimating={streaming}
                     caret={showCaret ? "block" : undefined}
+                    linkSafety={LINK_SAFETY}
                   >
                     {showCaret ? streamingMathText(text) : text}
                   </Streamdown>
