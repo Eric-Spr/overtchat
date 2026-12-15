@@ -1288,10 +1288,10 @@ export function ChatArea({
                   : undefined
               }
               onHandOff={canHandOff ? handleHandOff : undefined}
-                  onImageReference={imageAvailable && imageCapability?.supportsEditing !== false ? (file) => {
-                    composerRef.current?.addReference(file);
-                    setImageOptions({ size: "auto", quality: "auto" });
-                  } : undefined}
+              onImageReference={imageAvailable && imageCapability?.supportsEditing !== false ? (file) => {
+                composerRef.current?.addReference(file);
+                setImageOptions({ size: "auto", quality: "auto" });
+              } : undefined}
               onOpenUIAction={
                 !voiceActive && configured && !streaming && chatQueue.messages.length === 0
                   ? (action) => handleSubmit(action.message, [], action)

@@ -15,8 +15,7 @@ export const chat = {
     expired: "Die Frage ist abgelaufen.",
     closed: "Diese Frage ist nicht mehr offen.",
     failed: "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
-    invalid:
-      "Prüfe deine Antwort oder entferne einen nicht verfügbaren Anhang.",
+    invalid: "Prüfe deine Antwort oder entferne einen nicht verfügbaren Anhang.",
     optional: "Optional",
     ownAnswer: "Eigene Antwort eingeben",
     yes: "Ja",
