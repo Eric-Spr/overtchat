@@ -83,6 +83,7 @@ export function ResponseProfilePicker({
                   <Menu.RadioItem
                     key={profile}
                     value={profile}
+                    closeOnClick
                     className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 outline-none motion-colors data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
                   >
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
