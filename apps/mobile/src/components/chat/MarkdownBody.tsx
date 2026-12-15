@@ -133,8 +133,13 @@ export const MarkdownBody = memo(function MarkdownBody({
       // thinking, documents and agent transcripts keep their fenced code. A
       // block we cannot read also keeps the native code block.
       code: (block: MarkdownCodeBlock) => {
-        const table = readTable(block.language, block.code);
-        if (table) return <TableBlock table={table} />;
+        // Reasoning keeps its tables as written, and a cell holds none; a table
+        // still being written is drawn once its block is complete.
+        const table =
+          block.isComplete && variant !== "thinking" && variant !== "cell"
+            ? readTable(block.language, block.code)
+            : null;
+        if (table) return <TableBlock table={table} codeFiles={codeFiles} />;
         const kind = calloutKind(block.language);
         if (kind) return <CalloutBlock kind={kind} body={block.code} />;
         if (drawsRichBlocks) {
@@ -148,7 +153,7 @@ export const MarkdownBody = memo(function MarkdownBody({
         );
       },
     };
-  }, [codeFiles, missingStyle, drawsRichBlocks, selectable]);
+  }, [codeFiles, missingStyle, drawsRichBlocks, selectable, variant]);
 
   // An image inside a sentence, a table or a nested list is drawn natively,
   // so it needs the authed URL of the file it names. A paragraph that holds
@@ -264,11 +269,16 @@ const styles = StyleSheet.create({
 });
 
 /** A reply's table; a cell that holds Markdown is drawn by the Markdown view itself. */
-function TableBlock({ table }: { table: ParsedTable }) {
+function TableBlock({ table, codeFiles }: {
+  table: ParsedTable;
+  codeFiles: ReadonlyMap<string, CodeExecutionFile>;
+}) {
   return (
     <MarkdownTable
       table={table}
-      renderCell={(text) => <MarkdownBody text={text} variant="cell" math={false} />}
+      renderCell={(text) => (
+        <MarkdownBody text={text} variant="cell" math={false} codeFiles={codeFiles} />
+      )}
     />
   );
 }
