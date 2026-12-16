@@ -33,7 +33,11 @@ import { queryKeys } from "@/lib/queries/keys";
 import { getAuthClient } from "@/lib/auth/client";
 import { useChatSession } from "@/lib/chat/session";
 import { DATE_BUCKET_KEYS, groupByDate } from "@/lib/dateGroups";
-import { useChats, type ChatListItem } from "@/lib/queries/chats";
+import {
+  useChatReplyWatch,
+  useChats,
+  type ChatListItem,
+} from "@/lib/queries/chats";
 import {
   useCreateProject,
   useProjects,
@@ -46,6 +50,8 @@ import {
   useScheduledTasksSupported,
 } from "@/lib/queries/scheduledTasks";
 import { useTheme } from "@/lib/theme";
+import { useAppActive } from "@/lib/useAppActive";
+import { useWindowControlsInset } from "@/lib/windowControls";
 import { toastError } from "@/lib/toast";
 import { useChatActions } from "@/components/chat/useChatActions";
 import { AgentsDrawer } from "./AgentsDrawer";
@@ -67,7 +73,10 @@ type ListEntry =
   | { kind: "date-header"; key: string; label: string }
   | { kind: "chat-row"; key: string; chat: ChatListItem; isActive: boolean };
 
-export function AppDrawer(props: DrawerContentComponentProps) {
+export function AppDrawer({
+  pinned = false,
+  ...props
+}: DrawerContentComponentProps & { pinned?: boolean }) {
   const theme = useTheme();
   const { colors, radii, fonts } = theme;
   const { t } = useTranslation();
@@ -104,9 +113,10 @@ export function AppDrawer(props: DrawerContentComponentProps) {
   // Each account on each server returns to its own screens.
   const sidebarMode = useSidebarMode(user ? `${getApiBase()}:${user.id}` : null);
   const mode: SidebarMode = isAdmin ? sidebarMode : "chat";
-  // The list is only read while the drawer is open, where the toggle's count
-  // and the Agents half show it.
-  const open = useDrawerStatus() === "open";
+  // The list is only read while the drawer is visible: open on phones, always
+  // on tablets where it is a permanent sidebar.
+  const drawerStatus = useDrawerStatus();
+  const open = pinned || drawerStatus === "open";
   const queryClient = useQueryClient();
   const agentConnections = useAgentConnections({ enabled: isAdmin && open });
   const agentCounts = useMemo(
@@ -152,15 +162,21 @@ export function AppDrawer(props: DrawerContentComponentProps) {
   }
 
   // The drawer is where unread dots are read, and a reply can end in a chat
-  // that is no longer on screen: opening the drawer asks what is new.
+  // that is no longer on screen: opening the drawer asks what is new, and so
+  // does coming back to an app whose drawer was left open.
+  const appActive = useAppActive();
+  const windowControls = useWindowControlsInset();
+  const reading = open && appActive;
   useEffect(() => {
-    if (!open) return;
+    if (!reading) return;
     void queryClient.refetchQueries({
       queryKey: queryKeys.chats(),
       predicate: (query) =>
         Date.now() - query.state.dataUpdatedAt > DRAWER_OPEN_REFRESH_MS,
     });
-  }, [open, queryClient]);
+  }, [reading, queryClient]);
+  // A permanent sidebar is never opened, so it watches for replies ending.
+  useChatReplyWatch(pinned && appActive, activeChatId);
 
   // Chats grouped by project, plus the unprojected list.
   const { chatsByProject, unprojected } = useMemo(() => {
@@ -304,7 +320,15 @@ export function AppDrawer(props: DrawerContentComponentProps) {
   }
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={[styles.root, { backgroundColor: colors.card }]}>
+    <SafeAreaView
+      edges={["top", "bottom"]}
+      // The drawer's top-left corner is the window's: its first row starts
+      // below an iPad's window controls.
+      style={[
+        styles.root,
+        { backgroundColor: colors.card, paddingTop: windowControls.top },
+      ]}
+    >
       {isAdmin && (
         <DrawerModeToggle
           mode={mode}

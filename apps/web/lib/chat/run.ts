@@ -1,4 +1,5 @@
 import { withResponseStyle, withTurnResponseStyle } from "@/lib/chat/response-style";
+import { withReplayableToolCalls } from "@/lib/chat/tool-replay";
 import { notifyChatComplete } from "@/lib/notifications/chat";
 import {
   consumeStream,
@@ -411,6 +412,7 @@ export async function runChat(
     providerOptions: modelConfig.providerOptions,
     toolCallingEnabled: modelConfig.toolCallingEnabled,
     supportsImageInput,
+    maxOutputTokens: modelCapabilities?.maxOutputTokens,
     reasoningLevel,
     reasoningRequest,
   });
@@ -567,7 +569,12 @@ export async function runChat(
     parsedRequest.documentsSupported === true &&
     toolCallingEnabled &&
     parsedRequest.responseStyle !== "voice";
-  const documentTools = createDocumentTools({ userId, messages, files: chatFiles });
+  const documentTools = createDocumentTools({
+    userId,
+    messages,
+    files: chatFiles,
+    chunkTokens: readChunkTokens(contextBudget?.inputTokens),
+  });
   const codeTools = createCodeExecutionTools({
     userId,
     files: chatFiles,
@@ -577,18 +584,20 @@ export async function runChat(
   });
   const convertedMessages = ensureSkillDocuments(
     await convertToModelMessages(
-      withBridgedToolCalls(
-        withSkillDocuments(
-          withOpenUIActionContext(
-            withRecentOpenUIPrograms(withResponseStyle(inlined)),
+      withReplayableToolCalls(
+        withBridgedToolCalls(
+          withSkillDocuments(
+            withOpenUIActionContext(
+              withRecentOpenUIPrograms(withResponseStyle(inlined)),
+            ),
+            skills,
           ),
-          skills,
+          replayedToolNames,
+        ).map((message) =>
+          message.role === "assistant"
+            ? { ...message, parts: joinContinuationTextParts(message.parts) }
+            : message,
         ),
-        replayedToolNames,
-      ).map((message) =>
-        message.role === "assistant"
-          ? { ...message, parts: joinContinuationTextParts(message.parts) }
-          : message,
       ),
       {
         tools: {
