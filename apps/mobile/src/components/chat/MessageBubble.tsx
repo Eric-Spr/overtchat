@@ -242,6 +242,7 @@ function MessageBubbleView({
               <MarkdownBody
                 key={`t-${seg.index}`}
                 variant="reply"
+                selectable
                 text={(seg.part as { text: string }).text}
                 sourceLookup={sourceLookup}
                 codeFiles={codeFiles ?? ownFiles}

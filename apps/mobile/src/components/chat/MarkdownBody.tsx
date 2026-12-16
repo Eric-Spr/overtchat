@@ -9,6 +9,7 @@ import {
   type MarkdownCodeBlock,
   type MarkdownRenderers,
   type MarkdownStyle,
+  type TextSelectionMenuConfig,
 } from "react-native-enriched-markdown";
 import { codeFileLinkName, type CodeExecutionFile } from "@overtchat/shared";
 import { getApiBase, getAuthCookie } from "@/lib/api";
@@ -56,6 +57,7 @@ export const MarkdownBody = memo(function MarkdownBody({
   streaming = false,
   math = true,
   richBlocks = false,
+  selectable = false,
 }: {
   text: string;
   variant?: Variant;
@@ -68,14 +70,24 @@ export const MarkdownBody = memo(function MarkdownBody({
   math?: boolean;
   /** Draw chat Rich Blocks (`verdict`, `stats`, …); documents keep raw code. */
   richBlocks?: boolean;
+  /**
+   * The reader can select part of the text, and hold a table, code block or
+   * formula to copy it. Off while the text is still being written. Nothing
+   * around a selectable body may take its long press.
+   */
+  selectable?: boolean;
 }) {
   const { colors, fonts, radii, scheme } = useTheme();
   const { save } = useSaveFile();
+  const { t } = useTranslation();
 
   const formulas = math && variant !== "thinking";
-  const selectable = variant === "reply" && !streaming;
-  // A chat message is a reply (selectable text) or a plain body; thinking,
+  // A reply (or any body marked selectable) can be selected once it is no
+  // longer streaming; chat replies draw their Rich Blocks.
+  const selects = (selectable || variant === "reply") && !streaming;
+  // Hard-wrapped prose gets its copy button in chat replies only; thinking,
   // documents and agent transcripts keep their fenced code.
+  const proseCopy = variant === "reply" && !streaming;
   const drawsRichBlocks = richBlocks && (variant === "body" || variant === "reply");
   const shown = streaming && formulas ? holdTrailingDollar(text) : text;
   const markdown = useMemo(() => {
@@ -146,14 +158,14 @@ export const MarkdownBody = memo(function MarkdownBody({
           const rich = readRichBlock(block.language, block.code, block.isComplete);
           if (rich) return <RichBlock block={rich} />;
         }
-        if (!selectable) return undefined;
+        if (!proseCopy) return undefined;
         const prose = block.isComplete ? proseCopyText(block.code, block.language) : null;
         return prose === null ? undefined : (
           <ProseCodeBlock code={block.code} language={block.language} prose={prose} />
         );
       },
     };
-  }, [codeFiles, missingStyle, drawsRichBlocks, selectable, variant]);
+  }, [codeFiles, missingStyle, drawsRichBlocks, proseCopy, variant]);
 
   // An image inside a sentence, a table or a nested list is drawn natively,
   // so it needs the authed URL of the file it names. A paragraph that holds
@@ -172,14 +184,27 @@ export const MarkdownBody = memo(function MarkdownBody({
     [codeFiles],
   );
 
+  // The labels of the selection menu and of the menu a held block opens. The
+  // selection menu leaves out the Markdown copy: it would carry the citation
+  // scheme of a cited source's link.
+  const selectionMenuConfig = useMemo<TextSelectionMenuConfig>(
+    () => ({
+      copy: { label: t("common.actions.copy") },
+      copyAsMarkdown: { enabled: false, label: t("common.markdown.copyAsMarkdown") },
+      copyImageUrl: { enabled: false },
+    }),
+    [t],
+  );
+
   return (
     <EnrichedMarkdownText
       markdown={markdown}
       markdownStyle={markdownStyle}
       flavor="github"
       md4cFlags={formulas ? MD4C_FLAGS : MD4C_FLAGS_NO_MATH}
-      selectable={selectable}
-      enableBlockContextMenu={false}
+      selectable={selects}
+      selectionMenuConfig={selectionMenuConfig}
+      enableBlockContextMenu={selects}
       enableLinkPreview={false}
       enableTaskListItemToggle={false}
       streamingAnimation={streaming}

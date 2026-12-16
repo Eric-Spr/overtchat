@@ -1,60 +1,45 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Drawer } from "expo-router/drawer";
-import { DrawerToggleButton } from "expo-router/build/react-navigation/drawer";
 import { useTranslation } from "react-i18next";
 import { getFocusedRouteNameFromRoute } from "expo-router/react-navigation";
-import { Pressable, useWindowDimensions } from "react-native";
 import { AppDrawer } from "@/components/drawer/AppDrawer";
-import { TABLET_BREAKPOINT } from "@/lib/layout";
-import { setTabletSidebarPinned, useTabletSidebarPinned } from "@/lib/sidebarPref";
+import { SidebarButton } from "@/components/drawer/SidebarButton";
+import { useWideLayout } from "@/lib/layout";
+import { useTabletSidebarPinned } from "@/lib/sidebarPref";
 import { useTheme } from "@/lib/theme";
+import { useWindowControlsInset } from "@/lib/windowControls";
 
 export { RouteErrorBoundary as ErrorBoundary } from "@/components/RouteErrorBoundary";
+
+const SIDEBAR_WIDTH = 300;
 
 export default function DrawerLayout() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const tablet = width >= TABLET_BREAKPOINT;
+  const wide = useWideLayout();
   const tabletSidebarPinned = useTabletSidebarPinned();
-  const sidebarPinned = tablet && tabletSidebarPinned;
+  // Beside the content on a wide screen, unless the user has hidden it.
+  const sidebarPinned = wide && tabletSidebarPinned;
+  // An iPad's window controls cover the window's top-left corner. That is
+  // the header's button unless the sidebar stands there instead.
+  const windowControls = useWindowControlsInset();
+  const headerInset = Math.max(
+    0,
+    windowControls.left - (sidebarPinned ? SIDEBAR_WIDTH : 0),
+  );
   return (
     <Drawer
       screenOptions={{
         drawerType: sidebarPinned ? "permanent" : "front",
         swipeEdgeWidth: sidebarPinned ? 0 : 32,
-        drawerStyle: { backgroundColor: colors.card, width: 300 },
+        drawerStyle: { backgroundColor: colors.card, width: SIDEBAR_WIDTH },
         overlayColor: sidebarPinned ? "transparent" : "rgba(0,0,0,0.4)",
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.foreground,
         headerShadowVisible: false,
         // The library's own labels for these two are English only.
         overlayAccessibilityLabel: t("sidebar.mobile.closeMenu"),
-        // Tablets can collapse the pinned sidebar from the header. Once hidden,
-        // the same button brings it back; phones keep the regular drawer toggle.
-        headerLeft: tablet
-          ? () => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  tabletSidebarPinned
-                    ? t("sidebar.mobile.closeMenu")
-                    : t("sidebar.mobile.openMenu")
-                }
-                hitSlop={10}
-                onPress={() => setTabletSidebarPinned(!tabletSidebarPinned)}
-                style={{ paddingHorizontal: 12, paddingVertical: 8 }}
-              >
-                <Ionicons
-                  name={tabletSidebarPinned ? "chevron-back" : "menu"}
-                  size={24}
-                  color={colors.foreground}
-                />
-              </Pressable>
-            )
-          : (props) => (
-              <DrawerToggleButton {...props} accessibilityLabel={t("sidebar.mobile.openMenu")} />
-            ),
+        headerLeft: ({ tintColor }) => <SidebarButton tintColor={tintColor} />,
+        headerLeftContainerStyle: { paddingLeft: headerInset },
       }}
       // Android Back returns to the screen the user came from, so leaving an
       // agent conversation lands on the list or chat that opened it.
