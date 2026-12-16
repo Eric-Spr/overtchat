@@ -1,13 +1,7 @@
 import { useWindowDimensions } from "react-native";
 
-/** Width at which the drawer becomes a permanent sidebar. */
-export const TABLET_BREAKPOINT = 840;
-
-/** Shortest side from which a device counts as a tablet (Android sw600dp). */
-export const TABLET_MIN_SHORTEST_SIDE = 600;
-
 /** Width from which the sidebar can stay beside the content. */
-export const WIDE_LAYOUT_BREAKPOINT = TABLET_BREAKPOINT;
+export const WIDE_LAYOUT_BREAKPOINT = 840;
 
 /** Widest a conversation's reading column gets, as on the web. */
 export const READING_COLUMN_MAX_WIDTH = 768;
