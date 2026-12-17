@@ -29,6 +29,10 @@ describe("the Android tablet rotation plugin", () => {
       "    applyOrientationForScreenSize()\n    super.onCreate(null)",
     );
     expect(patched).toContain("private fun applyOrientationForScreenSize()");
+    expect(patched).toContain(
+      "applicationContext.resources.configuration.smallestScreenWidthDp",
+    );
+    expect(patched).not.toContain("maximumWindowMetrics");
     expect(patched).toContain("override fun onConfigurationChanged(");
   });
 

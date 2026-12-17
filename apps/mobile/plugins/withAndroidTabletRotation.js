@@ -8,20 +8,18 @@ const { withMainActivity } = require("expo/config-plugins");
 // starts: a tablet or an unfolded foldable may rotate, a phone stays as it is.
 //
 // The test is the shortest side of the whole screen, which is the same in
-// every rotation. The size of the app's own window is not: with a taskbar, a
-// 600dp tablet's window is only 540dp tall in landscape.
+// every rotation. The activity's own configuration cannot be used for this:
+// while the app is locked to portrait on a tablet, Android letterboxes it and
+// the activity's maximum window bounds are only the narrow portrait box. A
+// 10-inch tablet's box can be under 600dp wide, so it would keep itself locked.
+// The application's configuration always describes the whole display.
 const ROTATION_RULE = `
   // Added by plugins/withAndroidTabletRotation.js.
   // Phones stay in portrait. A screen at least 600dp on its shortest side,
   // Android's own line between phones and tablets, may rotate.
   private fun applyOrientationForScreenSize() {
     val shortestSideDp =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val bounds = windowManager.maximumWindowMetrics.bounds
-        minOf(bounds.width(), bounds.height()) / resources.displayMetrics.density
-      } else {
-        resources.configuration.smallestScreenWidthDp.toFloat()
-      }
+      applicationContext.resources.configuration.smallestScreenWidthDp.toFloat()
     val wanted =
       if (shortestSideDp >= 600f) {
         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
