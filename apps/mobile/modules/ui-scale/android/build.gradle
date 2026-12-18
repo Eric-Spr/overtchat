@@ -1,0 +1,18 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.uiscale'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.uiscale"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // DisplayMetricsHolder, which React Native measures text with.
+  implementation 'com.facebook.react:react-android'
+}

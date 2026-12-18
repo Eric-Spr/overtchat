@@ -171,6 +171,16 @@ export const settings: Translation["settings"] = {
     appearance: {
       searchFont: "搜索界面字体",
       searchLanguage: "搜索语言",
+      uiScale: {
+        title: "界面大小",
+        description: "同时缩放文字和布局。OvertChat 将重新启动以应用此设置。",
+        percent: "{{percent}}%",
+        default: "{{percent}}%（默认）",
+        restartTitle: "重新启动 OvertChat？",
+        restartMessage: "新的大小将在 OvertChat 重新启动后生效。",
+        restart: "重新启动",
+        failed: "无法更改界面大小。",
+      },
     },
   },
 };

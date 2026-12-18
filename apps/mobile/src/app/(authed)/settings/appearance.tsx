@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 import {
   LOCALE_NATIVE_NAMES,
   SUPPORTED_LOCALES,
@@ -15,6 +16,14 @@ import { useFontPref, setFontPref } from "@/lib/fontPref";
 import { FONT_OPTIONS } from "@/lib/fonts";
 import { setLanguagePref, useLanguagePref } from "@/lib/languagePref";
 import { AccentPicker } from "@/components/ui/AccentPicker";
+import { toastError } from "@/lib/toast";
+import {
+  applyUiScale,
+  currentUiScale,
+  uiScaleSupported,
+  UI_SCALE_STEPS,
+  type UiScalePercent,
+} from "@/lib/uiScale";
 
 const LANGUAGES: AppLanguage[] = ["system", ...SUPPORTED_LOCALES];
 
@@ -59,6 +68,7 @@ export default function Appearance() {
                 : LOCALE_NATIVE_NAMES[value],
           }))}
         />
+        {uiScaleSupported() && <UiScaleChoice />}
       </Section>
       <Section title={t("settings.appearance.accent.title")}>
         <View style={{ padding: 14 }}>
@@ -66,5 +76,45 @@ export default function Appearance() {
         </View>
       </Section>
     </SettingsPage>
+  );
+}
+
+/** Android: scales the whole app, which restarts to apply it. */
+function UiScaleChoice() {
+  const { t } = useTranslation();
+  const [current] = useState(currentUiScale);
+  return (
+    <Choice
+      title={t("settings.mobile.appearance.uiScale.title")}
+      detail={t("settings.mobile.appearance.uiScale.description")}
+      value={String(current)}
+      onChange={(value) => {
+        const next = Number(value) as UiScalePercent;
+        if (next === current) return;
+        Alert.alert(
+          t("settings.mobile.appearance.uiScale.restartTitle"),
+          t("settings.mobile.appearance.uiScale.restartMessage"),
+          [
+            { text: t("common.actions.cancel"), style: "cancel" },
+            {
+              text: t("settings.mobile.appearance.uiScale.restart"),
+              onPress: () => {
+                if (!applyUiScale(next))
+                  toastError(t("settings.mobile.appearance.uiScale.failed"));
+              },
+            },
+          ],
+        );
+      }}
+      options={UI_SCALE_STEPS.map((percent) => ({
+        value: String(percent),
+        label: t(
+          percent === 100
+            ? "settings.mobile.appearance.uiScale.default"
+            : "settings.mobile.appearance.uiScale.percent",
+          { percent },
+        ),
+      }))}
+    />
   );
 }
