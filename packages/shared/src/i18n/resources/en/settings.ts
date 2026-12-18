@@ -175,6 +175,16 @@ export const settings = {
     appearance: {
       searchFont: "Search interface font",
       searchLanguage: "Search language",
+      uiScale: {
+        title: "Interface size",
+        description: "Scales text and layout together. OvertChat restarts to apply it.",
+        percent: "{{percent}}%",
+        default: "{{percent}}% (default)",
+        restartTitle: "Restart OvertChat?",
+        restartMessage: "The new size applies once OvertChat has restarted.",
+        restart: "Restart",
+        failed: "Couldn’t change the interface size.",
+      },
     },
   },
 } as const;
