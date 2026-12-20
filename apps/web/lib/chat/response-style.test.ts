@@ -17,7 +17,7 @@ const user = (id: string): UIMessage => ({
 describe("per-turn response presentation", () => {
   it.each(CHAT_RESPONSE_PROFILES)("versions and reconstructs the %s profile on its original turn", (profile) => {
     const styled = withTurnResponseStyle(user(profile), "text", profile);
-    expect(styled.metadata).toEqual({ responseProfile: `${profile}-v2` });
+    expect(styled.metadata).toEqual({ responseProfile: `${profile}-v3` });
     expect(styled.parts).toEqual(user(profile).parts);
 
     const reconstructed = withResponseStyle([styled]);
@@ -75,7 +75,7 @@ describe("per-turn response presentation", () => {
     );
 
     expect(styled.metadata).toEqual({
-      responseProfile: "technical-v2",
+      responseProfile: "technical-v3",
       requestId: "client-id",
     });
   });
@@ -112,6 +112,29 @@ describe("content routing in the profiles", () => {
     expect(text("auto")).toContain("a compact Markdown table");
   });
 
+  it("adds direct destinations and per-model photos only to new profiles, keeping brief compact", () => {
+    for (const profile of CHAT_RESPONSE_PROFILES) {
+      const previous = { ...user(profile), metadata: { responseProfile: `${profile}-v2` } };
+      const current = withTurnResponseStyle(user("Compare two speakers"), "text", profile);
+      const [old, next] = withResponseStyle([previous, current]).map(
+        (message) => (message.parts.at(-1) as { text: string }).text,
+      );
+      expect(old).toContain("The instructions of Interactive UI");
+      expect(old).not.toContain("![model]");
+      expect(next).toContain("[name](URL)");
+      expect(next).toContain("manufacturer's exact model page");
+      expect(next).toContain("[retailer offer](URL)");
+      expect(next).toContain("![model](photo-URL)");
+      expect(next).toContain("exact variant");
+      if (profile === "brief") {
+        expect(next).toContain("one short bullet per model");
+        expect(next).not.toContain("table first");
+      } else {
+        expect(next).toMatch(/table first .*then one short section per model/);
+      }
+    }
+  });
+
   it("lets Interactive UI, when the message carries it, outrank every profile", () => {
     // The first version said "a Markdown table, even when present_openui is
     // offered", and a model took that to override the user's own choice.
@@ -135,7 +158,7 @@ describe("content routing in the profiles", () => {
     }
     // A turn stored with v1 and one stored now differ only in the text.
     const now = withTurnResponseStyle(user("auto"), "text", "auto");
-    expect(now.metadata).toEqual({ responseProfile: "auto-v2" });
+    expect(now.metadata).toEqual({ responseProfile: "auto-v3" });
   });
 
   it("keeps brief and technical away from interactive UI unless asked", () => {
