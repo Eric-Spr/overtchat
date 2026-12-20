@@ -1,4 +1,7 @@
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { getConfig } from "expo/config";
+import { AndroidConfig, compileModsAsync } from "expo/config-plugins";
 import { describe, expect, it } from "vitest";
 
 const { addRotationRule } = createRequire(import.meta.url)(
@@ -23,6 +26,26 @@ class MainActivity : ReactActivity() {
 `;
 
 describe("the Android tablet rotation plugin", () => {
+  it("lets Android size the launch window before the phone-only portrait lock", async () => {
+    const projectRoot = fileURLToPath(new URL("..", import.meta.url));
+    const { exp } = getConfig(projectRoot, { isModdedConfig: true });
+    // Prebuild registers Expo's orientation mod after the app's plugins.
+    const result = await compileModsAsync(
+      AndroidConfig.Orientation.withOrientation(exp),
+      {
+        projectRoot,
+        platforms: ["android"],
+        introspect: true,
+        ignoreExistingNativeFiles: true,
+      },
+    );
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
+      result._internal?.modResults.android.manifest,
+    );
+    expect(activity.$["android:screenOrientation"]).toBe("unspecified");
+    expect(result.orientation).toBe("portrait");
+  });
+
   it("decides the orientation before the activity is created", () => {
     const patched = addRotationRule(MAIN_ACTIVITY);
     expect(patched).toContain(

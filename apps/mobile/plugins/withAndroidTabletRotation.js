@@ -1,18 +1,13 @@
-const { withMainActivity } = require("expo/config-plugins");
+const {
+  AndroidConfig,
+  withAndroidManifest,
+  withMainActivity,
+} = require("expo/config-plugins");
 
-// `orientation` in app.json stays "portrait". That keeps iPhones in portrait,
-// while iPads already rotate, and it keeps Android phones in portrait from
-// the first frame of the launch screen. On Android the same setting locks
-// tablets too, and Android 12L to 15 then show the app in a narrow portrait
-// box when the tablet is turned. So the activity lifts the lock itself as it
-// starts: a tablet or an unfolded foldable may rotate, a phone stays as it is.
-//
-// The test is the shortest side of the whole screen, which is the same in
-// every rotation. The activity's own configuration cannot be used for this:
-// while the app is locked to portrait on a tablet, Android letterboxes it and
-// the activity's maximum window bounds are only the narrow portrait box. A
-// 10-inch tablet's box can be under 600dp wide, so it would keep itself locked.
-// The application's configuration always describes the whole display.
+// A portrait manifest can put a tablet in a narrow compatibility window
+// before MainActivity runs. Start unlocked on Android, then lock only phones
+// before ReactActivity creates its views. Keep app.json's portrait setting
+// for iPhones.
 const ROTATION_RULE = `
   // Added by plugins/withAndroidTabletRotation.js.
   // Phones stay in portrait. A screen at least 600dp on its shortest side,
@@ -61,6 +56,13 @@ function addRotationRule(source) {
 }
 
 function withAndroidTabletRotation(config) {
+  config = withAndroidManifest(config, (next) => {
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
+      next.modResults,
+    );
+    activity.$["android:screenOrientation"] = "unspecified";
+    return next;
+  });
   return withMainActivity(config, (next) => {
     if (next.modResults.language !== "kt") {
       throw new Error("withAndroidTabletRotation: MainActivity is not Kotlin.");
