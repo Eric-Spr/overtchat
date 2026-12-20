@@ -4,6 +4,9 @@ import type { FetchedImage, FetchedUrl } from "@overtchat/shared";
 
 const FETCH_TEXT_SOURCES =
   "pages, PDFs, text files, Reddit posts with comments, X posts, and YouTube videos as transcripts";
+const productModel = z.string().trim().min(1).max(160).optional().describe(
+  "For a product photo, give one precise model code (e.g. WH-1000XM5) or model name including variant. Looks for a matching productImage. Omit for other requests.",
+);
 
 export interface WebToolOptions {
   userId: string;
@@ -17,28 +20,30 @@ export function createWebTools({
   return Object.freeze({
     web_search: tool({
       description:
-        "Search the web through automatic provider fallbacks. Returns the provider that answered plus sources and optional answer metadata. Cite sources.",
+        "Search the web. Returns sources to cite. Set product for a specific model to also check the first two pages for a productImage.",
       inputSchema: z.object({
         query: z.string(),
         limit: z.number().int().min(1).max(10).default(5),
+        product: productModel,
       }),
-      execute: async ({ query, limit }, { abortSignal }) => {
+      execute: async ({ query, limit, product }, { abortSignal }) => {
         const { searchWeb } = await import("./web");
-        return searchWeb(query, limit, abortSignal);
+        return searchWeb(query, limit, abortSignal, product);
       },
     }),
 
     fetch_url: tool<
-      { url: string; startIndex?: number },
+      { url: string; startIndex?: number; product?: string },
       FetchedUrl,
       Record<string, never>
     >({
       description:
         supportsImageInput
           ? `Fetch a provided or discovered URL. Returns a chunk of readable text from ${FETCH_TEXT_SOURCES}, or an image for visual inspection. When a text result has truncated=true, call again with the same URL and startIndex equal to nextStartIndex.`
-          : `Fetch a provided or discovered URL as a chunk of readable text from ${FETCH_TEXT_SOURCES}. When a result has truncated=true, call again with the same URL and startIndex equal to nextStartIndex. The selected model cannot inspect image URLs.`,
+          : `Fetch a provided or discovered URL as a chunk of readable text from ${FETCH_TEXT_SOURCES}. When a result has truncated=true, call again with the same URL and startIndex equal to nextStartIndex. You cannot inspect images, but can embed productImage.url from a page.`,
       inputSchema: z.object({
         url: z.string().url(),
+        product: productModel,
         startIndex: z
           .number()
           .int()
@@ -48,10 +53,11 @@ export function createWebTools({
             "Character offset returned as nextStartIndex by a prior fetch",
           ),
       }),
-      execute: async ({ url, startIndex }, { abortSignal }) => {
+      execute: async ({ url, startIndex, product }, { abortSignal }) => {
         const { fetchReadable } = await import("./web");
         const result = await fetchReadable(url, {
           startIndex,
+          product,
           signal: abortSignal,
         });
         if (result.kind === "text") return result;
@@ -84,6 +90,7 @@ export function createWebTools({
               kind: output.kind ?? "text",
               url: output.url,
               title: output.title,
+              productImage: output.productImage,
               content: output.content,
               wordCount: output.wordCount,
               contentType: output.contentType,
@@ -191,7 +198,10 @@ function imageFilename(url: string, contentType: string): string {
  */
 export const WEB_SEARCH_CITATION_PROMPT =
   `Web search:
-Use web tools only when the user's request requires current or likely-to-change information, or when they explicitly ask. Cite every non-obvious factual claim derived from web_search results.
+Use web tools for current or changing facts, requests for web research, and to find direct links and product photos. Respect requests not to browse. Cite every non-obvious factual claim derived from web_search results.
+
+For physical product recommendations, overviews and comparisons, look up each shortlisted model unless asked otherwise. Use web_search with product set to the model code to find its official page and photo. For prices, buying or availability, also find a direct retailer offer in the requested market. Use fetch_url with product for a known page; if a photo is missing, try one other relevant page.
+Embed productImage.url even without vision if the source and alt text match the exact variant. Never substitute a page URL, logo, generated picture or guessed URL. If no photo matches, keep the direct links.
 
 Citation format:
 Use these literal escape sequences exactly: \\ue202 before each citation anchor, \\ue200 and \\ue201 around a citation group, and \\ue203 and \\ue204 around highlighted cited text.
@@ -205,6 +215,6 @@ Examples:
 - Highlight: "\\ue203Cited text.\\ue204\\ue202turn0search0"
 - Fourth result from the second search: "Statement.\\ue202turn1search3"
 
-Place anchors after punctuation. Do not use Markdown links, footnotes, or HTML tags for web_search citations.
+Place anchors after punctuation. Use only these anchors for citations. Separately, link destinations the reader can visit as [name](URL) in the reply itself. A citation does not replace a direct link.
 
 Anchors render only in your reply text. Never write them in tool inputs such as documents, emails or code. There, cite a source by its URL, as a Markdown link where Markdown is rendered.`;

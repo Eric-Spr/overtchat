@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { webSearchResults } from "@overtchat/shared";
+import { createWebTools } from "./tools";
 
 const mocks = vi.hoisted(() => ({
   getCapability: vi.fn(),
@@ -413,6 +415,121 @@ describe("configured web search provider", () => {
     await expect(searchWeb("query")).rejects.toThrow(
       "Web search is disabled on this server.",
     );
+  });
+});
+
+describe("product pictures for text-only models", () => {
+  const tools = createWebTools({ userId: "user", supportsImageInput: false });
+  const options = { toolCallId: "call", messages: [], context: {} };
+  const png = () => new Response(
+    Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
+    { headers: { "content-type": "image/png" } },
+  );
+  const page = (images: string) => new Response(
+    `<!doctype html><html><head><title>Arc 2</title></head><body><main>
+      <h1>Arc 2</h1><p>Our new portable speaker for listening outdoors.</p>
+      ${images}<p>See the full specifications below.</p></main></body></html>`,
+    { headers: { "content-type": "text/html" } },
+  );
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("keeps source order and direct links, attaching a checked photo only to its own result", async () => {
+    mocks.getCapability.mockReturnValue({ provider: "bundled" });
+    const maker = "https://1.1.1.1/products/arc-2";
+    const shop = "https://1.1.1.1/shop/arc-2";
+    const photo = "https://1.1.1.1/photos/blue.png?size=800";
+    const results = [
+      { url: maker, title: "Arc 2", content: "Official model page" },
+      { url: shop, title: "Arc 2 in blue", content: "Offer" },
+      { url: "https://1.1.1.1/reviews", title: "Review", content: "Test" },
+    ];
+    const fetchMock = vi.fn(async (url: string) => {
+      if (new URL(url).hostname === "searxng") return Response.json({ results });
+      if (url === maker) return page(`
+        <img alt="Arc 2 logo" src="/logo.png">
+        <img alt="Arc 20" src="/photos/arc20.png">
+        <img alt="Arc 2 Pro" src="/photos/arc2.png">
+        <img alt="Arc 2+" src="/photos/plus.png">
+        <img alt="Arc 2" src="https://placehold.co/800">
+        <img alt="Arc 2 blue" src="/photos/blue.png?size=800">
+      `);
+      if (url === photo) return png();
+      return new Response(null, { status: 403 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const query = "Arc 2 Lautsprecher Hersteller";
+    const plain = await searchWeb(query);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const result = await tools.web_search.execute!({ query, limit: 5, product: "Arc 2" }, options);
+    if (!("sources" in result)) throw new Error("Expected a web search result");
+    expect(webSearchResults(result)).toEqual(webSearchResults(plain));
+    expect(result.sources[0]).toMatchObject({
+      url: maker, productImage: { url: photo, alt: "Arc 2 blue" },
+    });
+    expect(result.sources.slice(1)).toEqual(plain.sources.slice(1));
+    expect(plain.sources[0]).not.toHaveProperty("productImage");
+    expect(fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith("https:")).sort())
+      .toEqual([maker, shop, photo].sort());
+  });
+
+  it("checks a second photo after a broken one and sends its URL, not bytes, with a fetched page", async () => {
+    const url = "https://1.1.1.1/store/arc2";
+    const photo = "https://1.1.1.1/store/arc%202.png";
+    const fetchMock = vi.fn(async (target: string) => {
+      if (target === url) return page(`
+        <img alt="Arc 2" src="missing.png">
+        <img alt="Arc 2" src="missing.png">
+        <img alt="Side view" src="arc%202.png">
+        <img alt="Arc 2" src="extra.png">
+      `);
+      if (target === photo) return png();
+      return new Response("Not an image", { headers: { "content-type": "image/png" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const input = { url, product: "Arc 2" };
+    const output = await tools.fetch_url.execute!(input, options);
+    if (!("url" in output)) throw new Error("Expected a fetched page");
+    const converted = await tools.fetch_url.toModelOutput!({ toolCallId: "call", input, output });
+    expect(converted).toMatchObject({
+      type: "json",
+      value: { url, productImage: { url: photo, alt: "Side view" } },
+    });
+    expect(JSON.stringify(converted)).not.toContain('"data":');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the page when no photo works, without following arbitrary links or code", async () => {
+    const url = "https://1.1.1.1/products/arc-3";
+    const fetchMock = vi.fn(async (target: string) => target === url
+      ? new Response([
+          "[Arc 3](https://1.1.1.1/more)",
+          "`![Arc 3](/code.png)`",
+          "![Arc 3](https://127.0.0.1/image.png)",
+          "![Arc 3](/broken.png)",
+          "![Arc 3](/extra.png)",
+        ].join("\n\n"), { headers: { "content-type": "text/markdown" } })
+      : new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const plain = await fetchReadable(url);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(fetchReadable(url, { product: "Arc 3" })).resolves.toEqual(plain);
+    expect(fetchMock.mock.calls.map(([target]) => target)).toEqual([url, "https://1.1.1.1/broken.png"]);
+  });
+
+  it("propagates cancellation during a photo check", async () => {
+    const url = "https://1.1.1.1/products/arc-4";
+    const stop = new AbortController();
+    vi.stubGlobal("fetch", vi.fn(async (target: string) => {
+      if (target === url) return page('<img alt="Arc 4" src="/arc-4.png">');
+      stop.abort();
+      return png();
+    }));
+    await expect(fetchReadable(url, { product: "Arc 4", signal: stop.signal }))
+      .rejects.toMatchObject({ name: "AbortError" });
   });
 });
 

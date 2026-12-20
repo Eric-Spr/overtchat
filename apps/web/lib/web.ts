@@ -9,11 +9,11 @@ import {
   fetchUrl,
   webSearch,
   type FetchImageResult,
-  type FetchTextResult,
   type WebBasics,
   type WebBasicsOptions,
 } from "@yoloyash/web-basics";
 import { getServerCapability } from "@/lib/db/serverCapabilities";
+import { findProductImage } from "./product-image";
 import type { FetchedPage, WebSearchOutput } from "./web-client";
 
 export type { FetchedPage, WebSearchOutput, WebSearchResult } from "./web-client";
@@ -149,17 +149,27 @@ export async function searchWeb(
   query: string,
   limit = 5,
   signal?: AbortSignal,
+  product?: string,
 ): Promise<WebSearchOutput> {
-  return configuredSearchClient().webSearch({
+  const result = await configuredSearchClient().webSearch({
     query,
     limit,
     signal,
   });
+  if (!product) return result;
+
+  // Only inspect the top two results. Citation indices follow the original order.
+  const sources = await Promise.all(result.sources.map(async (source, index) => {
+    if (index >= 2) return source;
+    const productImage = await findProductImage(source.url, product, signal);
+    return productImage ? { ...source, productImage } : source;
+  }));
+  return { ...result, sources };
 }
 
 export async function fetchReadable(
   url: string,
-  options: { startIndex?: number; signal?: AbortSignal } = {},
+  options: { startIndex?: number; signal?: AbortSignal; product?: string } = {},
 ): Promise<FetchedWebResource> {
   let result;
   try {
@@ -173,7 +183,9 @@ export async function fetchReadable(
     throw fetchFailure(url, error);
   }
 
-  return result.kind === "image" ? result : fetchedPage(result);
+  if (result.kind === "image" || !options.product) return result;
+  const productImage = await findProductImage(result, options.product, options.signal);
+  return productImage ? { ...result, productImage } : result;
 }
 
 const REDDIT_HOST = /(^|\.)(reddit\.com|redd\.it)$/u;
@@ -202,8 +214,4 @@ function isRedditThrottle(url: string, error: unknown): error is Error {
   } catch {
     return false;
   }
-}
-
-function fetchedPage(result: FetchTextResult): FetchedWebPage {
-  return { ...result };
 }
