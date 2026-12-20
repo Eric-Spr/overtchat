@@ -48,6 +48,8 @@ jobs:
           java-version: "17"
 
       - name: Install dependencies
+        env:
+          OPENUI_TELEMETRY_DISABLED: "1"
         run: npm ci
 
       - name: Check mobile version
@@ -75,31 +77,17 @@ jobs:
       - name: Install Android signing and Firebase credentials
         working-directory: apps/mobile
         env:
-          ANDROID_CREDENTIALS_JSON: ${{ secrets.ANDROID_CREDENTIALS_JSON }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
-          if [[ -z "$ANDROID_CREDENTIALS_JSON" || -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_GOOGLE_SERVICES_JSON" ]]; then
-            echo "::error::Configure ANDROID_CREDENTIALS_JSON, ANDROID_KEYSTORE_BASE64, and ANDROID_GOOGLE_SERVICES_JSON in GitHub Actions secrets."
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_GOOGLE_SERVICES_JSON" ]]; then
+            echo "::error::Configure ANDROID_KEYSTORE_BASE64 and ANDROID_GOOGLE_SERVICES_JSON in GitHub Actions secrets."
             exit 1
           fi
           umask 077
           mkdir -p credentials/android
-          printf '%s' "$ANDROID_CREDENTIALS_JSON" > credentials.json
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > credentials/android/keystore.jks
           printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > google-services.json
-
-      - name: Export signing environment
-        working-directory: apps/mobile
-        run: |
-          node <<'NODE' >> "$GITHUB_ENV"
-          const { android } = require("./credentials.json");
-          const keystore = android.keystore;
-          console.log(`OVERTCHAT_KEYSTORE_FILE=${process.env.GITHUB_WORKSPACE}/apps/mobile/${keystore.keystorePath}`);
-          console.log(`OVERTCHAT_KEYSTORE_PASSWORD=${keystore.keystorePassword}`);
-          console.log(`OVERTCHAT_KEY_ALIAS=${keystore.keyAlias}`);
-          console.log(`OVERTCHAT_KEY_PASSWORD=${keystore.keyPassword}`);
-          NODE
 
       - name: Generate native Android project
         working-directory: apps/mobile
@@ -114,10 +102,38 @@ jobs:
       - name: Build release APK
         working-directory: apps/mobile/android
         env:
+          ANDROID_CREDENTIALS_JSON: ${{ secrets.ANDROID_CREDENTIALS_JSON }}
           EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
           SENTRY_DISABLE_AUTO_UPLOAD: "true"
           SENTRY_ALLOW_FAILURE: "true"
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require("node:child_process");
+          const { resolve } = require("node:path");
+          const { ANDROID_CREDENTIALS_JSON, ...env } = process.env;
+          let keystore;
+          try {
+            keystore = JSON.parse(ANDROID_CREDENTIALS_JSON).android.keystore;
+          } catch {
+            throw new Error("Check ANDROID_CREDENTIALS_JSON in GitHub Actions secrets.");
+          }
+          // Actions masks the JSON secret, but not its individual fields.
+          for (const value of [keystore.keystorePassword, keystore.keyPassword, keystore.keyAlias]) {
+            if (!value) throw new Error("Incomplete Android signing credentials.");
+            const escaped = value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+            console.log(`::add-mask::${escaped}`);
+          }
+          execFileSync("./gradlew", ["assembleRelease", "--no-daemon"], {
+            stdio: "inherit",
+            env: {
+              ...env,
+              OVERTCHAT_KEYSTORE_FILE: resolve("..", keystore.keystorePath),
+              OVERTCHAT_KEYSTORE_PASSWORD: keystore.keystorePassword,
+              OVERTCHAT_KEY_ALIAS: keystore.keyAlias,
+              OVERTCHAT_KEY_PASSWORD: keystore.keyPassword,
+            },
+          });
+          NODE
 
       - name: Collect APK
         run: |
