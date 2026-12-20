@@ -1,3 +1,34 @@
+// Hosts that only serve stand-in pictures, and the reserved example domains.
+const PLACEHOLDER_IMAGE_HOSTS = [
+  "picsum.photos",
+  "placehold.co",
+  "placehold.it",
+  "placeholder.com",
+  "dummyimage.com",
+  "fakeimg.pl",
+  "loremflickr.com",
+  "source.unsplash.com",
+  "example.com",
+  "example.org",
+  "example.net",
+];
+
+/** A picture the model found, rather than one it made up or a stand-in. */
+export function isUsableImageUrl(src: string): boolean {
+  if (/^\/api\/uploads\/[\w-]+$/.test(src)) return true;
+  let url: URL;
+  try {
+    url = new URL(src);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  const host = url.hostname.toLowerCase();
+  return !PLACEHOLDER_IMAGE_HOSTS.some(
+    (placeholder) => host === placeholder || host.endsWith(`.${placeholder}`),
+  );
+}
+
 const IMAGE_SIGNATURES = {
   "image/gif": [
     Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]),

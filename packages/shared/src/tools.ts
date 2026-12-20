@@ -36,9 +36,13 @@ const WEB_SEARCH_PROVIDER_LABELS: Record<
   searxng: "SearXNG",
 };
 
+/** A photo from this page, usable in a reply even without model vision. */
+export type ProductImage = { url: string; alt: string };
+
 export interface WebSearchSource {
   title: string;
   url: string;
+  productImage?: ProductImage;
   snippet?: string;
   publishedDate?: string;
   ageSeconds?: number;
@@ -90,6 +94,7 @@ export interface FetchedPage {
   kind?: "text";
   url: string;
   title: string;
+  productImage?: ProductImage;
   content: string;
   wordCount: number;
   contentType?: string;
@@ -120,7 +125,7 @@ export type WebSearchPart = {
   type: "tool-web_search";
   toolCallId: string;
   state: ToolState;
-  input?: { query?: string; limit?: number };
+  input?: { query?: string; limit?: number; product?: string };
   output?: PersistedWebSearchOutput;
   errorText?: string;
 };
@@ -129,7 +134,7 @@ export type FetchUrlPart = {
   type: "tool-fetch_url";
   toolCallId: string;
   state: ToolState;
-  input?: { url?: string; startIndex?: number };
+  input?: { url?: string; startIndex?: number; product?: string };
   output?: FetchedUrl;
   errorText?: string;
 };
