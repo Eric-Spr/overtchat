@@ -195,6 +195,16 @@ export const settings: Translation["settings"] = {
     appearance: {
       searchFont: "Rechercher une police d’interface",
       searchLanguage: "Rechercher une langue",
+      uiScale: {
+        title: "Taille de l’interface",
+        description: "Ajuste le texte et la mise en page ensemble. OvertChat redémarre pour l’appliquer.",
+        percent: "{{percent}} %",
+        default: "{{percent}} % (par défaut)",
+        restartTitle: "Redémarrer OvertChat ?",
+        restartMessage: "La nouvelle taille s’applique après le redémarrage d’OvertChat.",
+        restart: "Redémarrer",
+        failed: "Impossible de modifier la taille de l’interface.",
+      },
     },
   },
 };

@@ -87,6 +87,7 @@
       ],
       "expo-notifications",
       "./plugins/withAndroidGradleHeap",
+      "./plugins/withAndroidUiScale",
       "./plugins/withAndroidTabletRotation"
     ],
     "experiments": {

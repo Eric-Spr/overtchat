@@ -187,6 +187,16 @@ export const settings = {
     appearance: {
       searchFont: "Schriftart suchen",
       searchLanguage: "Sprache suchen",
+      uiScale: {
+        title: "Größe der Oberfläche",
+        description: "Skaliert Text und Layout gemeinsam. OvertChat startet dafür neu.",
+        percent: "{{percent}} %",
+        default: "{{percent}} % (Standard)",
+        restartTitle: "OvertChat neu starten?",
+        restartMessage: "Die neue Größe gilt, sobald OvertChat neu gestartet ist.",
+        restart: "Neu starten",
+        failed: "Die Größe der Oberfläche konnte nicht geändert werden.",
+      },
     },
   },
 } as const;
