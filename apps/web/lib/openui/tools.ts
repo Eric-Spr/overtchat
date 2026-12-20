@@ -12,6 +12,7 @@ import {
   normalizeOpenUILang,
   type OpenUIToolOutput,
 } from "@overtchat/shared";
+import { isUsableImageUrl } from "@/lib/image-content";
 import chatLibrarySpecJson from "./chat-library-spec.json";
 
 export const OPENUI_CHAT_LIBRARY_SPEC =
@@ -23,22 +24,6 @@ const UPSTREAM_PLACEHOLDER_IMAGE_NOTE =
   "- Use real, publicly accessible image URLs (e.g. https://picsum.photos/seed/KEYWORD/800/500). Never hallucinate image URLs.";
 const IMAGE_SOURCE_NOTE =
   "- Use only image URLs that a tool result in this conversation returned. Never invent image URLs or use placeholder images.";
-
-// Hosts that only serve stand-in pictures. The prompt's example uses
-// example.com, so a model that copies it verbatim is asked to repair.
-const PLACEHOLDER_IMAGE_HOSTS = [
-  "picsum.photos",
-  "placehold.co",
-  "placehold.it",
-  "placeholder.com",
-  "dummyimage.com",
-  "fakeimg.pl",
-  "loremflickr.com",
-  "source.unsplash.com",
-  "example.com",
-  "example.org",
-  "example.net",
-];
 
 // Two deliberately different layouts: with a single example, models reuse its
 // structure for every answer.
@@ -94,6 +79,7 @@ export const OPENUI_TOOL_PROMPT = generateSystemPrompt({
       "Use Tabs only for parallel views of similar size that the user switches between, such as the same data per year or per platform. Never use Tabs to split one list or ranking into categories; show it in one Table or ListBlock with a column or Tag for the category.",
       "CardHeader, Callout and FollowUpBlock are optional. Add a CardHeader only when its title says more than the question, at most one Callout and only for a warning or the single key takeaway, and at most three follow-ups. Open with the main component or one sentence of answer when that is clearer.",
       "Keep each item's picture and facts together. For a collection of things with pictures (films, series, books, products, places, recipes), render one card per item: a CompositeCardBlock whose items have an ImageTextLarge header (picture, title, short meta line) and the details in the body (one Text sentence, a TagBlock for short facts such as rating, genre or price), or a VisualCardBlock when one short line per item is enough. Never show those pictures in an ImageGallery or Carousel with the details in a separate Table or list.",
+      "For interactive product comparisons use a compact Table first, then a SectionBlock with one SectionItem per model: matching ImageBlock if available, one recommendation, and Buttons with @OpenUrl for the official model page and, for shopping, the matching retailer offer. Include the URLs in the text equivalent too.",
       "Use Table only for short comparable values: at most 4 columns, every cell a number, date, name or a few words. Put sentences in card bodies, ListItem subtitles or TextContent. Wide tables are cut off on phones.",
       "Give every SectionItem, TabItem and AccordionItem at least one content component, and define every statement it references. Leave out a section rather than leaving it empty.",
       "Use only image URLs that a tool result in this conversation returned (search results, fetched pages, uploads). Never invent or guess image URLs and never use placeholder images; without a real picture, choose a component without one.",
@@ -187,22 +173,6 @@ const IMAGE_SOURCES: Record<string, (props: Record<string, unknown>) => unknown[
       ? props.images.map((image) => (image as { src?: unknown } | null)?.src)
       : [],
 };
-
-/** A picture the model found, rather than one it made up or a stand-in. */
-export function isUsableImageUrl(src: string): boolean {
-  if (/^\/api\/uploads\/[\w-]+$/.test(src)) return true;
-  let url: URL;
-  try {
-    url = new URL(src);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-  const host = url.hostname.toLowerCase();
-  return !PLACEHOLDER_IMAGE_HOSTS.some(
-    (placeholder) => host === placeholder || host.endsWith(`.${placeholder}`),
-  );
-}
 
 /**
  * Content that parses but renders badly: sections without content and

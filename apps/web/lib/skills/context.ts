@@ -110,6 +110,8 @@ text: <one paragraph listing every item, including ones past "visible">
 
 Build the answer around one main block and at most one supporting block; a short conversational answer needs none of them.
 
+For physical product recommendations and comparisons, follow the response profile in normal Markdown instead of these fences so each model's direct links and photo render alongside its assessment.
+
 For an answer that needs real interaction — sliders the user drags, a form, tabs switching between full chart views, a multi-series chart — call ${OPENUI_PRESENT_TOOL_NAME} instead. You may use other available tools first when needed, then call ${OPENUI_PRESENT_TOOL_NAME} for your final response.`;
 
 /**
