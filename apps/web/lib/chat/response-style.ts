@@ -57,15 +57,29 @@ ${ROUTING_V2}
 Prefer ${OPENUI_PRESENT_TOOL_NAME}, when it is offered, for numeric data with trends or comparisons across several values. Keep simple answers in concise Markdown without cards, charts, emojis or decoration.`,
 } as const;
 
+// v3: a source badge backs a claim; it doesn't replace a link to the thing
+// the reader wants to open. Keep the compact profile's no-table default.
+const DIRECT_LINKS_V3 = `Make destinations clickable where mentioned: [name](URL). Use only URLs from the user or tools. Link products to the manufacturer's exact model page, plus a direct [retailer offer](URL) for buying, prices or availability. Skip missing links, homepages and search pages.`;
+
+function responseProfileV3(profile: ChatResponseProfile): string {
+  const layout = profile === "brief"
+    ? "one short bullet per model"
+    : "a compact Markdown table first if comparing (linked names, no images in cells), then one short section per model";
+  return `${RESPONSE_PROFILE_TEXT_V2[profile]}
+${DIRECT_LINKS_V3}
+For physical product recommendations, overviews and comparisons, unless asked otherwise: ${layout}. Give each a linked name, one ![model](photo-URL) on its own line and one decisive trade-off. Omit just the photo if none matches the exact variant.`;
+}
+
 /** Every released instruction by its stored id. Versions never change once released. */
 const RESPONSE_PROFILE_TEXT: Record<string, string> = Object.fromEntries(
   CHAT_RESPONSE_PROFILES.flatMap((profile) => [
     [`${profile}-v1`, RESPONSE_PROFILE_TEXT_V1[profile]],
     [`${profile}-v2`, RESPONSE_PROFILE_TEXT_V2[profile]],
+    [`${profile}-v3`, responseProfileV3(profile)],
   ]),
 );
 /** The version a new turn is stored with. */
-const CURRENT_PROFILE_VERSION = "v2";
+const CURRENT_PROFILE_VERSION = "v3";
 
 function responseStylePart(text: string) {
   return {
