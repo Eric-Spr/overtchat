@@ -59,7 +59,8 @@ import {
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { VoiceControls } from "@/components/chat/VoiceControls";
 import { useMobileVoice } from "@/lib/voice/useMobileVoice";
-import { Composer } from "@/components/chat/Composer";
+import { Composer, type ComposerEdit } from "@/components/chat/Composer";
+import { textOf } from "@/lib/chat/text";
 import { ChatHeaderMenu } from "@/components/chat/ChatHeaderMenu";
 import { ShareChatModal } from "@/components/chat/ShareChatModal";
 import { useChatActions } from "@/components/chat/useChatActions";
@@ -518,7 +519,9 @@ function ChatSurface({
   const openuiUnavailableReason = t("chat.mobile.unavailableForModel");
   const voiceCapability = capabilitiesData?.capabilities.voice;
   const voiceInstalled = Boolean(voiceCapability?.installed);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // A sent message loaded into the composer; sending it edits the message.
+  const [editing, setEditing] = useState<ComposerEdit | null>(null);
+  const editingId = editing?.messageId ?? null;
   const voiceEligible = Boolean(
     !editingId &&
       !imageOptions &&
@@ -555,6 +558,8 @@ function ChatSurface({
     addReference,
     remove: removeAttachment,
     clear: clearAttachments,
+    beginEdit: beginEditAttachments,
+    endEdit: endEditAttachments,
     dismissError: dismissUploadError,
   } = useAttachments();
 
@@ -817,6 +822,7 @@ function ChatSurface({
   }
 
   function handleSubmit(text: string, files: FileUIPart[], openuiAction?: OpenUIAction) {
+    if (editing && !openuiAction) return handleSaveEdit(editing.messageId, text, files);
     if (voice.busy) return files.length ? false : voice.sendMessage(text);
     Keyboard.dismiss();
     if (!openuiAction && text.trim().toLowerCase() === "/compact" && files.length === 0) {
@@ -997,15 +1003,17 @@ function ChatSurface({
     });
   }
 
+  /** Sends the composer as an edit; false keeps the edit open. */
   function handleSaveEdit(
     messageId: string,
     text: string,
     files: FileUIPart[],
-  ) {
-    setEditingId(null);
-    if (voice.busy || streaming || !configured) return;
+  ): boolean {
+    if (voice.busy || streaming || !configured) return false;
     const trimmed = text.trim();
-    if (!trimmed && files.length === 0) return;
+    if (!trimmed && files.length === 0) return false;
+    setEditing(null);
+    endEditAttachments();
     Keyboard.dismiss();
     setLocalAnchorRequestKey((key) => key + 1);
     sendMessage(
@@ -1017,6 +1025,7 @@ function ChatSurface({
         }),
       },
     );
+    return true;
   }
 
   // Handlers for the message list and the composer. Each keeps one identity, so
@@ -1042,10 +1051,18 @@ function ChatSurface({
   );
   const refreshNow = useStableEvent(onRefreshMessages);
   const startEdit = useStableEvent((id: string) => {
-    if (!voice.busy && !streaming) setEditingId(id);
+    if (voice.busy || streaming) return;
+    const message = messages.find((item) => item.id === id);
+    if (message?.role !== "user") return;
+    setEditing({ messageId: id, text: textOf(message) });
+    beginEditAttachments(
+      message.parts.filter((part): part is FileUIPart => part.type === "file"),
+    );
   });
-  const cancelEdit = useStableEvent(() => setEditingId(null));
-  const saveEdit = useStableEvent(handleSaveEdit);
+  const cancelEdit = useStableEvent(() => {
+    setEditing(null);
+    endEditAttachments();
+  });
   const regenerateMessage = useStableEvent(handleRegenerate);
   const continueMessage = useStableEvent(handleContinue);
   const forkMessage = useStableEvent(handleFork);
@@ -1179,8 +1196,6 @@ function ChatSurface({
             refreshing={refreshingMessages}
             onRefresh={isNew || voice.busy ? undefined : refreshNow}
             onStartEdit={startEdit}
-            onCancelEdit={cancelEdit}
-            onSaveEdit={saveEdit}
             onOpenUIAction={
               !voice.busy && !streaming && configured && chatQueue.messages.length === 0
                 ? submitOpenUIAction
@@ -1229,6 +1244,8 @@ function ChatSurface({
           )}
           <Composer
             initialText={sharedText}
+            editing={editing}
+            onCancelEdit={cancelEdit}
             voiceInstalled={voiceInstalled}
             voiceEligible={voiceEligible}
             voiceAvailable={voiceAvailable}

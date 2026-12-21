@@ -52,6 +52,10 @@ export const chat: Translation["chat"] = {
     scheduledLabel: "Tâche planifiée : {{name}}",
   },
   composer: {
+    editing: {
+      title: "Modification du message",
+      cancel: "Annuler la modification",
+    },
     resumeVoicePlaceholder: "Reprenez la voix pour continuer",
     replyPlaceholder: "Répondre…",
     messagePlaceholderWithProject:

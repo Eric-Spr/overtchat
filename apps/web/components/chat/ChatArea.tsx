@@ -119,7 +119,7 @@ import { FilePanel } from "./FilePanel";
 import { FilePanelProvider } from "./FilePanelContext";
 import { CHAT_CONNECTORS } from "./chat-connectors";
 import { useAvailableMcpServers } from "@/lib/queries/mcpServers";
-import { Composer, type ComposerHandle } from "./Composer";
+import { Composer, type ComposerEdit, type ComposerHandle } from "./Composer";
 import { MessageList } from "./MessageList";
 import { MiniSpeechPlayer } from "./MiniSpeechPlayer";
 import { ChatQuestionsContext, useChatQuestions } from "./QuestionCard";
@@ -310,6 +310,8 @@ export function ChatArea({
 
   const isNewRef = useRef(isNew ?? false);
   const composerRef = useRef<ComposerHandle>(null);
+  // A sent message loaded into the composer; sending it edits the message.
+  const [editing, setEditing] = useState<ComposerEdit | null>(null);
   const voiceSessionRef = useRef<RealtimeVoiceSessionHandle>(null);
 
   useEffect(() => {
@@ -976,6 +978,14 @@ export function ChatArea({
     reconnect();
   }
 
+  /** Sends the composer: as an edit of the message it is editing, if any. */
+  function handleComposerSubmit(text: string, attachments: FileUIPart[]) {
+    if (!editing) return handleSubmit(text, attachments);
+    if (streaming || !configured || voiceActive) return false;
+    handleEdit(editing.messageId, text, attachments);
+    setEditing(null);
+  }
+
   function handleEdit(messageId: string, text: string, files: FileUIPart[]) {
     if (streaming || !configured) return;
     setInferenceActivity(null);
@@ -1198,7 +1208,7 @@ export function ChatArea({
           ? { ...chatQueue, messages: chatQueue.messages.slice(1) }
           : chatQueue
       }
-      onSubmit={handleSubmit}
+      onSubmit={handleComposerSubmit}
       onStop={handleStop}
       onStartVoice={() => setVoiceActive(true)}
       onEndVoice={() => void endVoice()}
@@ -1207,6 +1217,8 @@ export function ChatArea({
       draftUserId={session?.user.id}
       draftScope={composerDraftScope}
       draftEnabled={!temporary}
+      editing={editing}
+      onCancelEdit={() => setEditing(null)}
     />
   );
 
@@ -1323,7 +1335,8 @@ export function ChatArea({
                   ? undefined
                   : (text) => composerRef.current?.addQuote(text)
               }
-              onEdit={handleEdit}
+              onEdit={setEditing}
+              editingMessageId={editing?.messageId ?? null}
               onReconnect={handleReconnect}
             />
           </ChatQuestionsContext.Provider>
