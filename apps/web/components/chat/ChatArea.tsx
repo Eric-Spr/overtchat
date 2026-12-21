@@ -1262,7 +1262,7 @@ export function ChatArea({
               onDismiss={() => setOnboardingDismissed(true)}
             />
           ) : (
-            <div className="w-full max-w-3xl">
+            <div className="w-full max-w-(--chat-max-width)">
               <h1 className="mb-10 text-center text-2xl font-semibold tracking-tight md:text-3xl">
                 {temporary ? t("chat.empty.temporaryTitle") : t("chat.empty.title")}
               </h1>
@@ -1329,7 +1329,7 @@ export function ChatArea({
           </ChatQuestionsContext.Provider>
 
           <div className="px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <div className="mx-auto max-w-3xl">
+            <div className="mx-auto max-w-(--chat-max-width)">
               {voiceActive && selectedModel && (
                 <RealtimeVoiceSession
                   ref={voiceSessionRef}

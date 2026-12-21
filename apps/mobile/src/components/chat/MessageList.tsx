@@ -24,7 +24,7 @@ import {
 } from "react-native";
 import { createEndFollower } from "@/lib/chat/endFollower";
 import { sameMap, sameSet, useStable } from "@/lib/equal";
-import { readingColumn } from "@/lib/layout";
+import { useReadingColumn } from "@/lib/layout";
 import { useTheme } from "@/lib/theme";
 import { ResponsePending } from "./ChainOfThought";
 import { MessageBubble, type MessageSpeech } from "./MessageBubble";
@@ -138,6 +138,7 @@ export function MessageList({
   );
   const { colors, fonts } = useTheme();
   const { t, i18n } = useTranslation();
+  const column = useReadingColumn();
   const latestMessage = messages.at(-1);
   const latestMessageId = latestMessage?.id;
   const latestMessageRole = latestMessage?.role;
@@ -225,7 +226,7 @@ export function MessageList({
   }, [streaming]);
 
   const footer = (
-    <View style={readingColumn}>
+    <View style={column}>
       {!error && reconnecting && (
         <View style={styles.contextStatus}>
           <ActivityIndicator size="small" color={colors.mutedForeground} />
@@ -293,7 +294,7 @@ export function MessageList({
           const marker = checkpointMarkers.get(message.id);
           const owner = marker ? messages[marker.ownerIndex] : undefined;
           return (
-            <View style={styles.messageRow}>
+            <View style={[column, styles.messageRow]}>
               {marker && (
                 <ContextCheckpointCard
                   checkpoint={marker.checkpoint}
@@ -373,7 +374,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: 16, paddingVertical: 16 },
-  messageRow: { ...readingColumn, marginBottom: 16 },
+  messageRow: { marginBottom: 16 },
   contextStatus: {
     flexDirection: "row",
     alignItems: "center",
