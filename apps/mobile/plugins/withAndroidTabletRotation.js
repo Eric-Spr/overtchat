@@ -13,14 +13,17 @@ const { withMainActivity } = require("expo/config-plugins");
 const ROTATION_RULE = `
   // Added by plugins/withAndroidTabletRotation.js.
   // Phones stay in portrait. A screen at least 600dp on its shortest side,
-  // Android's own line between phones and tablets, may rotate.
+  // Android's own line between phones and tablets, may rotate. Measured with
+  // the system's density: the app's own follows its interface size
+  // (plugins/withAndroidUiScale.js) and would make a tablet look like a phone.
   private fun applyOrientationForScreenSize() {
+    val system = android.content.res.Resources.getSystem()
     val shortestSideDp =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val bounds = windowManager.maximumWindowMetrics.bounds
-        minOf(bounds.width(), bounds.height()) / resources.displayMetrics.density
+        minOf(bounds.width(), bounds.height()) / system.displayMetrics.density
       } else {
-        resources.configuration.smallestScreenWidthDp.toFloat()
+        system.configuration.smallestScreenWidthDp.toFloat()
       }
     val wanted =
       if (shortestSideDp >= 600f) {

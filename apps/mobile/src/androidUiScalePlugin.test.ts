@@ -57,8 +57,40 @@ describe("the Android interface size plugin", () => {
       `    ${UI_SCALE}.syncReactNative(this)\n    super.onCreate(null)`,
     );
     expect(patched).toContain(
+      `    super.onCreate(null)\n    ${UI_SCALE}.keepReactNativeInSync(this)\n  }`,
+    );
+    expect(patched).toContain(
       `    super.onConfigurationChanged(newConfig)\n    ${UI_SCALE}.afterConfigurationChanged(this)`,
     );
+  });
+
+  // React Native reads the display again while `super.onCreate` creates its
+  // surface, which put the physical density back: touches were converted with
+  // another density than the layout, and presses missed their buttons.
+  it("corrects React Native's metrics again once the surface exists, after the rotation rule", () => {
+    const patched = addActivityScale(addRotationRule(MAIN_ACTIVITY));
+    expect(patched.match(/keepReactNativeInSync\(this\)/g)).toHaveLength(1);
+    expect(patched).toContain(
+      [
+        "    applyOrientationForScreenSize()",
+        `    ${UI_SCALE}.syncReactNative(this)`,
+        "    super.onCreate(null)",
+        `    ${UI_SCALE}.keepReactNativeInSync(this)`,
+        "  }",
+      ].join("\n"),
+    );
+  });
+
+  // The activity's resources follow the interface size, so measured with
+  // them a tablet at 140% looked like a phone and was locked to portrait.
+  it("leaves the tablet check to the system's density, which the interface size does not change", () => {
+    const patched = addActivityScale(addRotationRule(MAIN_ACTIVITY));
+    const rule = patched.slice(
+      patched.indexOf("private fun applyOrientationForScreenSize"),
+      patched.indexOf("override fun onConfigurationChanged"),
+    );
+    expect(rule).toContain("android.content.res.Resources.getSystem()");
+    expect(rule).not.toMatch(/\bresources\.(displayMetrics|configuration)/);
   });
 
   it("joins the tablet rotation plugin's configuration handler, which runs first", () => {

@@ -4,8 +4,10 @@ const { withMainActivity, withMainApplication } = require("expo/config-plugins")
 // by changing the density it runs at (modules/ui-scale). The density has to be
 // in place before anything is drawn or measured, so the application and the
 // activity take their context from UiScale.wrap, and React Native's display
-// metrics are corrected before the activity starts and after every
-// configuration change. At 100% every call returns without changing anything.
+// metrics are corrected before the activity starts, once `super.onCreate` has
+// created the surface (which reads the display again), after every layout and
+// after every configuration change. At 100% every call returns without
+// changing anything.
 //
 // Expo runs the MainActivity edits of the plugin listed last first. This
 // plugin is listed before withAndroidTabletRotation, so it finds that plugin's
@@ -40,7 +42,7 @@ const ACTIVITY_CONFIGURATION = `
 const APPLICATION_START =
   /class MainApplication\s*:\s*Application\(\)\s*,\s*ReactApplication\s*\{\n/;
 const ACTIVITY_START = /class MainActivity\s*:\s*ReactActivity\(\)\s*\{\n/;
-const SUPER_ON_CREATE = /^([ \t]*)super\.onCreate\(/m;
+const SUPER_ON_CREATE_LINE = /^([ \t]*)super\.onCreate\([^\n]*\)\n/m;
 const SUPER_ON_CONFIGURATION_CHANGED =
   /^([ \t]*)super\.onConfigurationChanged\((\w+)\)\n/m;
 
@@ -66,7 +68,7 @@ function addActivityScale(source) {
   if (source.includes(`${UI_SCALE}.wrap`)) return source;
   if (
     !ACTIVITY_START.test(source) ||
-    !SUPER_ON_CREATE.test(source) ||
+    !SUPER_ON_CREATE_LINE.test(source) ||
     /fun attachBaseContext\(/.test(source)
   )
     throw shapeError("MainActivity.kt");
@@ -74,8 +76,9 @@ function addActivityScale(source) {
   if (hasConfigurationChanged && !SUPER_ON_CONFIGURATION_CHANGED.test(source))
     throw shapeError("MainActivity.kt");
   let next = source.replace(
-    SUPER_ON_CREATE,
-    (line, indent) => `${indent}${UI_SCALE}.syncReactNative(this)\n${line}`,
+    SUPER_ON_CREATE_LINE,
+    (line, indent) =>
+      `${indent}${UI_SCALE}.syncReactNative(this)\n${line}${indent}${UI_SCALE}.keepReactNativeInSync(this)\n`,
   );
   next = hasConfigurationChanged
     ? next.replace(
