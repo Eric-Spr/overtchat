@@ -1,5 +1,6 @@
 package expo.modules.uiscale
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Handler
@@ -95,4 +96,33 @@ object UiScale {
     if (activePercent(app) == DEFAULT_PERCENT) return
     Handler(Looper.getMainLooper()).post { syncReactNative(app) }
   }
+
+  /**
+   * React Native also reads the display when `super.onCreate` creates its
+   * surface (`ReactRootView.init`) and when a layout finds the screen rotated,
+   * and each time puts the physical density back. Touches are then turned
+   * into points with another density than the layout uses: a press lands
+   * beside its button by the scale and does nothing. Correct it once the
+   * surface exists, and after every layout, once React Native's own layout
+   * listener has run.
+   */
+  @JvmStatic
+  fun keepReactNativeInSync(activity: Activity) {
+    val app = activity.applicationContext
+    if (activePercent(app) == DEFAULT_PERCENT) return
+    syncReactNative(app)
+    val decor = activity.window.decorView
+    decor.viewTreeObserver.addOnGlobalLayoutListener {
+      decor.post { if (!inSync(app)) syncReactNative(app) }
+    }
+  }
+
+  private fun inSync(app: Context): Boolean =
+      try {
+        DisplayMetricsHolder.getScreenDisplayMetrics().density ==
+            app.resources.displayMetrics.density
+      } catch (_: IllegalStateException) {
+        // Not read yet: reading it now gives it the scaled density.
+        false
+      }
 }
