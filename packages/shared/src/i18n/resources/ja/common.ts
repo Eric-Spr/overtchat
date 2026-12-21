@@ -67,6 +67,13 @@ export const common: Translation["common"] = {
     copyLink: "リンクをコピー",
     copied: "コピーしました",
     openLink: "リンクを開く",
+    callouts: {
+      note: "メモ",
+      tip: "ヒント",
+      important: "重要",
+      warning: "警告",
+      caution: "注意",
+    },
   },
   toastRegionLabel: "通知",
   relativeTime: {

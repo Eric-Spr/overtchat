@@ -7,9 +7,15 @@ export const settings: Translation["settings"] = {
     messages: {
       title: "メッセージ",
       description: "会話に表示する詳細情報を選択します。",
-      expandActivity: {
-        title: "思考プロセスとツールを展開",
-        description: "クリックせずに各応答の思考プロセスとツール手順を開いた状態にします。",
+      activityPanel: {
+        title: "思考プロセスとツール",
+        description:
+          "クリック時のみ: 思考プロセスとツール手順は開くまで閉じたままです。応答中: 応答の生成中は開いたままで、完了すると閉じます。常に表示: 常に開いたままです。",
+        options: {
+          never: "クリック時のみ",
+          live: "応答中",
+          always: "常に表示",
+        },
       },
       messageStats: {
         title: "メッセージ統計",
@@ -158,7 +164,6 @@ export const settings: Translation["settings"] = {
     },
     chat: {
       messagesDescription: "この端末での表示設定です。",
-      expandActivityDetail: "タップせずに各応答の思考プロセスとツール手順を開いた状態にします。",
       messageStatsDetail: "応答の下に日時・トークン数・生成速度を表示します。",
       contextMeterDetail: "チャットヘッダーにコンテキストウィンドウのリングを表示します。",
       sessionCostDetail: "料金情報がある場合、使用量の詳細に記録されたコストを表示します。",
@@ -184,6 +189,16 @@ export const settings: Translation["settings"] = {
     appearance: {
       searchFont: "インターフェースフォントを検索",
       searchLanguage: "言語を検索",
+      uiScale: {
+        title: "インターフェースのサイズ",
+        description: "文字とレイアウトをまとめて拡大・縮小します。適用するにはOvertChatを再起動します。",
+        percent: "{{percent}}%",
+        default: "{{percent}}%（デフォルト）",
+        restartTitle: "OvertChatを再起動しますか？",
+        restartMessage: "新しいサイズはOvertChatの再起動後に適用されます。",
+        restart: "再起動",
+        failed: "インターフェースのサイズを変更できませんでした。",
+      },
     },
   },
 };
