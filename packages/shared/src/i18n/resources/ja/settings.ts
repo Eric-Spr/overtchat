@@ -177,6 +177,16 @@ export const settings: Translation["settings"] = {
     appearance: {
       searchFont: "インターフェースフォントを検索",
       searchLanguage: "言語を検索",
+      uiScale: {
+        title: "インターフェースのサイズ",
+        description: "文字とレイアウトをまとめて拡大・縮小します。適用するにはOvertChatを再起動します。",
+        percent: "{{percent}}%",
+        default: "{{percent}}%（デフォルト）",
+        restartTitle: "OvertChatを再起動しますか？",
+        restartMessage: "新しいサイズはOvertChatの再起動後に適用されます。",
+        restart: "再起動",
+        failed: "インターフェースのサイズを変更できませんでした。",
+      },
     },
   },
 };
