@@ -46,6 +46,14 @@ vi.mock("@/lib/languagePref", () => ({
   useLanguagePref: () => "system",
   setLanguagePref: () => {},
 }));
+// Fork release: the interface size setting shares the Appearance screen.
+vi.mock("@/lib/toast", () => ({ toastError: () => {} }));
+vi.mock("@/lib/uiScale", () => ({
+  applyUiScale: async () => {},
+  currentUiScale: () => 100,
+  uiScaleSupported: () => false,
+  UI_SCALE_STEPS: [100],
+}));
 
 let root: Root;
 let column: unknown;
