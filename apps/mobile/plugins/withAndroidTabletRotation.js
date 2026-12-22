@@ -14,16 +14,19 @@ const ROTATION_RULE = `
   // Added by plugins/withAndroidTabletRotation.js.
   // Phones stay in portrait. A screen at least 600dp on its shortest side,
   // Android's own line between phones and tablets, may rotate. Measured with
-  // the system's density: the app's own follows its interface size
-  // (plugins/withAndroidUiScale.js) and would make a tablet look like a phone.
+  // the system's configuration: the app's density follows its interface size
+  // (plugins/withAndroidUiScale.js), and so do the system's display metrics,
+  // which modules/ui-scale aligns for libraries. Either would make a tablet
+  // look like a phone.
   private fun applyOrientationForScreenSize() {
-    val system = android.content.res.Resources.getSystem()
+    val system = android.content.res.Resources.getSystem().configuration
     val shortestSideDp =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         val bounds = windowManager.maximumWindowMetrics.bounds
-        minOf(bounds.width(), bounds.height()) / system.displayMetrics.density
+        minOf(bounds.width(), bounds.height()) *
+          android.util.DisplayMetrics.DENSITY_DEFAULT.toFloat() / system.densityDpi
       } else {
-        system.configuration.smallestScreenWidthDp.toFloat()
+        system.smallestScreenWidthDp.toFloat()
       }
     val wanted =
       if (shortestSideDp >= 600f) {

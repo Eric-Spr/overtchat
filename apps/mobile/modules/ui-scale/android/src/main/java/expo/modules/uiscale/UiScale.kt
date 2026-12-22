@@ -3,6 +3,7 @@ package expo.modules.uiscale
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -84,6 +85,24 @@ object UiScale {
     screen.densityDpi = scaled.densityDpi
     screen.scaledDensity = scaled.scaledDensity
     DisplayMetricsHolder.setScreenDisplayMetrics(screen)
+    syncSystemResources(scaled)
+  }
+
+  /**
+   * Libraries that turn pixels into points with the system's density
+   * (`Resources.getSystem()`), react-native-keyboard-controller among them,
+   * otherwise report the keyboard and the window in larger points than the
+   * layout uses, and the keyboard covers part of the composer. These are this
+   * process's system resources, so nothing outside the app changes. Android
+   * resets them after a configuration change. Their configuration keeps the
+   * physical density; the tablet check (withAndroidTabletRotation) uses it.
+   */
+  @Suppress("DEPRECATION") // scaledDensity, as in syncReactNative
+  private fun syncSystemResources(scaled: DisplayMetrics) {
+    val system = Resources.getSystem().displayMetrics
+    system.density = scaled.density
+    system.densityDpi = scaled.densityDpi
+    system.scaledDensity = scaled.scaledDensity
   }
 
   /**
@@ -117,12 +136,14 @@ object UiScale {
     }
   }
 
-  private fun inSync(app: Context): Boolean =
-      try {
-        DisplayMetricsHolder.getScreenDisplayMetrics().density ==
-            app.resources.displayMetrics.density
-      } catch (_: IllegalStateException) {
-        // Not read yet: reading it now gives it the scaled density.
-        false
-      }
+  private fun inSync(app: Context): Boolean {
+    val density = app.resources.displayMetrics.density
+    if (Resources.getSystem().displayMetrics.density != density) return false
+    return try {
+      DisplayMetricsHolder.getScreenDisplayMetrics().density == density
+    } catch (_: IllegalStateException) {
+      // Not read yet: reading it now gives it the scaled density.
+      false
+    }
+  }
 }
