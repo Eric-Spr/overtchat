@@ -112,7 +112,8 @@
       ],
       "./plugins/withAndroidGradleHeap",
       "./plugins/withAndroidUiScale",
-      "./plugins/withAndroidTabletRotation"
+      "./plugins/withAndroidTabletRotation",
+      "./plugins/withAndroidShareIntents"
     ],
     "experiments": {
       "typedRoutes": true,
