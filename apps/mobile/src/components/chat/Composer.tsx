@@ -210,22 +210,6 @@ function ComposerView({
     }
   }
 
-  // Starting an edit puts the draft aside and loads the message; ending it
-  // gives the draft back. Only a different message starts a new edit.
-  const editingId = editing?.messageId ?? null;
-  const [loadedEditId, setLoadedEditId] = useState<string | null>(null);
-  const [draftAside, setDraftAside] = useState<string | null>(null);
-  if (editingId !== loadedEditId) {
-    setLoadedEditId(editingId);
-    if (editing) {
-      if (draftAside === null) setDraftAside(input);
-      setInput(editing.text);
-    } else if (draftAside !== null) {
-      setInput(draftAside);
-      setDraftAside(null);
-    }
-  }
-
   const dictation = useDictation((text) => {
     setInput((prev) => {
       const trimmed = prev.trimEnd();

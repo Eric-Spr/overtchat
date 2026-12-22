@@ -43,13 +43,6 @@ export async function uploadChatAttachment(file: File) {
  */
 export type AttachmentSlot = "draft" | "edit";
 
-/**
- * The composer keeps its draft's attachments apart from those of a message
- * being edited, so an edit can put them aside and give them back, uploads
- * still running included.
- */
-export type AttachmentSlot = "draft" | "edit";
-
 export interface ChatAttachment {
   id: number;
   slot: AttachmentSlot;
