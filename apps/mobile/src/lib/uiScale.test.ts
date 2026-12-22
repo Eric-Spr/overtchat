@@ -60,4 +60,18 @@ describe("interface size", () => {
     expect(scale.uiScaleSupported()).toBe(false);
     expect(scale.applyUiScale(110)).toBe(false);
   });
+
+  it("turns a WebView's CSS pixels into the app's points", async () => {
+    const { webViewPointsPerCssPixel } = await load();
+    // 110%: the app runs at 2.625 × 1.1, the WebView keeps the display's 2.625.
+    expect(webViewPointsPerCssPixel(2.625, 2.625 * 1.1)).toBeCloseTo(1 / 1.1);
+    expect(1000 * webViewPointsPerCssPixel(2.625, 2.625 * 1.1)).toBeCloseTo(909.1, 1);
+    expect(webViewPointsPerCssPixel(2.625, 2.625 * 0.8)).toBeCloseTo(1.25);
+    // Same density, a rounding difference, or no usable answer: unchanged.
+    expect(webViewPointsPerCssPixel(3, 3)).toBe(1);
+    expect(webViewPointsPerCssPixel(2.625, 2.63)).toBe(1);
+    for (const bad of [undefined, "2", 0, -1, Number.NaN, Infinity])
+      expect(webViewPointsPerCssPixel(bad, 2.625)).toBe(1);
+    expect(webViewPointsPerCssPixel(2.625, 0)).toBe(1);
+  });
 });

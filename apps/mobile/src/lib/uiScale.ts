@@ -32,6 +32,26 @@ export function currentUiScale(): UiScalePercent {
 }
 
 /**
+ * Points per CSS pixel in a WebView. Android's WebView keeps the display's
+ * density when the app runs at another size, so a page reports its height in
+ * smaller units than the app's points. 1 when both densities agree.
+ */
+export function webViewPointsPerCssPixel(
+  webPixelRatio: unknown,
+  appPixelRatio: number,
+): number {
+  if (
+    typeof webPixelRatio !== "number" ||
+    !Number.isFinite(webPixelRatio) ||
+    webPixelRatio <= 0 ||
+    !(appPixelRatio > 0)
+  )
+    return 1;
+  const ratio = webPixelRatio / appPixelRatio;
+  return Math.abs(ratio - 1) < 0.01 ? 1 : ratio;
+}
+
+/**
  * Saves a size and restarts the app with it. Returns only when that failed,
  * with false; the app keeps its current size.
  */
