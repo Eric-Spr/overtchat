@@ -1,16 +1,32 @@
 import { Ionicons } from "@expo/vector-icons";
 import {
-  BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
+  useBottomSheet,
 } from "@gorhom/bottom-sheet";
-import { SheetBackdrop, SheetHandle } from "@/components/ui/SheetChrome";
+import {
+  CHAT_RESPONSE_PROFILES,
+  type ChatMcpServer,
+  type ChatResponseProfile,
+} from "@overtchat/shared";
+import * as Haptics from "expo-haptics";
 import { forwardRef, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CHAT_RESPONSE_PROFILES, type ChatResponseProfile } from "@overtchat/shared";
+import { SheetBackdrop, SheetHandle } from "@/components/ui/SheetChrome";
+import {
+  SheetActionRow,
+  SheetRowGroup,
+  SheetToggleRow,
+} from "@/components/ui/SheetRows";
 import { useTheme } from "@/lib/theme";
 
 export type AddToChatSheetRef = BottomSheetModal;
@@ -22,6 +38,8 @@ const TOOLS = [
   { key: "photos" as ToolKey, labelKey: "chat.mobile.addToChat.photos" as const, icon: "image-outline" as const },
   { key: "files" as ToolKey, labelKey: "chat.mobile.addToChat.files" as const, icon: "document-outline" as const },
 ];
+
+const NO_SERVERS: readonly ChatMcpServer[] = [];
 
 export const AddToChatSheet = forwardRef<
   AddToChatSheetRef,
@@ -39,12 +57,13 @@ export const AddToChatSheet = forwardRef<
     /** The reply style this device asks for; the row is hidden without a handler. */
     responseProfile?: ChatResponseProfile;
     onSelectResponseProfile?: (profile: ChatResponseProfile) => void;
-    /** How many MCP servers the user may use; the row is hidden at zero. */
-    mcpServerCount?: number;
-    mcpActiveCount?: number;
+    /** The MCP servers the user may use in this chat; the section is hidden when empty. */
+    mcpServers?: readonly ChatMcpServer[];
     /** Why this chat cannot switch MCP servers, when it cannot. */
     mcpUnavailableReason?: string;
-    onOpenMcpServers?: () => void;
+    onToggleMcpServer?: (id: string) => void;
+    /** Switches every server of this chat on or off at once. */
+    onSetAllMcpServers?: (active: boolean) => void;
     onPickTool?: (tool: ToolKey) => void;
   }
 >(function AddToChatSheet(
@@ -60,10 +79,10 @@ export const AddToChatSheet = forwardRef<
     onToggleOpenUIRequested,
     responseProfile = "auto",
     onSelectResponseProfile,
-    mcpServerCount = 0,
-    mcpActiveCount = 0,
+    mcpServers = NO_SERVERS,
     mcpUnavailableReason,
-    onOpenMcpServers,
+    onToggleMcpServer,
+    onSetAllMcpServers,
     onPickTool,
   },
   ref,
@@ -71,6 +90,9 @@ export const AddToChatSheet = forwardRef<
   const { colors, radii, fonts } = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const mcpActiveCount = mcpServers.filter((server) => server.active).length;
+  const mcpLocked = Boolean(mcpUnavailableReason);
   const [profilesOpen, setProfilesOpen] = useState(false);
 
   const renderBackdrop = useCallback(
@@ -90,35 +112,46 @@ export const AddToChatSheet = forwardRef<
       handleComponent={SheetHandle}
       ref={ref}
       enableDynamicSizing
+      maxDynamicContentSize={Math.round(height * 0.86)}
+      topInset={insets.top}
       backdropComponent={renderBackdrop}
       backgroundStyle={{
         backgroundColor: colors.popover,
-        borderTopLeftRadius: radii.xl,
-        borderTopRightRadius: radii.xl,
+        borderTopLeftRadius: radii.xxl,
+        borderTopRightRadius: radii.xxl,
       }}
       handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
     >
-      <BottomSheetView style={[styles.body, { paddingBottom: 16 + insets.bottom }]}>
-        <Text
-          style={[
-            styles.title,
-            { color: colors.popoverForeground, fontFamily: fonts.serifSemiBold },
-          ]}
-        >
-          {t("chat.mobile.addToChat.title")}
-        </Text>
+      <BottomSheetScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: 16 + insets.bottom }]}
+      >
+        <View style={styles.header}>
+          <Text
+            accessibilityRole="header"
+            style={[
+              styles.title,
+              { color: colors.popoverForeground, fontFamily: fonts.serifSemiBold },
+            ]}
+          >
+            {t("chat.mobile.addToChat.title")}
+          </Text>
+          <DoneButton />
+        </View>
 
         <View style={styles.tileRow}>
           {TOOLS.map((tool) => (
             <Pressable
               key={tool.key}
-              onPress={() => onPickTool?.(tool.key)}
+              accessibilityRole="button"
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                onPickTool?.(tool.key);
+              }}
               style={({ pressed }) => [
                 styles.tile,
                 {
-                  backgroundColor: colors.muted,
-                  borderRadius: radii.lg,
-                  opacity: pressed ? 0.85 : 1,
+                  backgroundColor: pressed ? colors.accent : colors.muted,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
                 },
               ]}
             >
@@ -142,341 +175,327 @@ export const AddToChatSheet = forwardRef<
           ))}
         </View>
 
-        <View
-          style={[
-            styles.toggleRow,
-            {
-              backgroundColor: colors.muted,
-              borderRadius: radii.lg,
-            },
-          ]}
-        >
-          <Ionicons
-            name="globe-outline"
-            size={18}
-            color={colors.popoverForeground}
-          />
-          <View style={styles.toggleCopy}>
-            <Text
-              style={[
-                styles.toggleLabel,
-                {
-                  color: colors.popoverForeground,
-                  fontFamily: fonts.sansMedium,
-                },
-              ]}
-            >
-              {t("chat.mobile.addToChat.searchThisMessage")}
-            </Text>
-            {!searchAvailable ? (
-              <Text
-                style={[
-                  styles.unavailableLabel,
-                  {
-                    color: colors.mutedForeground,
-                    fontFamily: fonts.sansRegular,
-                  },
-                ]}
-              >
-                {searchUnavailableReason}
-              </Text>
-            ) : null}
-          </View>
-          <Switch
+        <SectionLabel>{t("chat.mobile.addToChat.forThisMessage")}</SectionLabel>
+        <SheetRowGroup>
+          <SheetToggleRow
+            icon="globe-outline"
+            label={t("chat.mobile.addToChat.searchThisMessage")}
+            description={searchAvailable ? undefined : searchUnavailableReason}
             value={searchRequested}
-            onValueChange={onToggleSearchRequested}
             disabled={!searchAvailable}
+            onValueChange={onToggleSearchRequested}
             accessibilityLabel={
               searchAvailable
                 ? t("chat.commands.items.search.description")
                 : searchUnavailableReason
             }
-            trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor={colors.background}
           />
-        </View>
-        <View
-          style={[
-            styles.toggleRow,
-            {
-              backgroundColor: colors.muted,
-              borderRadius: radii.lg,
-            },
-          ]}
-        >
-          <Ionicons
-            name="grid-outline"
-            size={18}
-            color={colors.popoverForeground}
-          />
-          <View style={styles.toggleCopy}>
-            <Text
-              style={[
-                styles.toggleLabel,
-                {
-                  color: colors.popoverForeground,
-                  fontFamily: fonts.sansMedium,
-                },
-              ]}
-            >
-              {t("chat.composer.interactiveUI")}
-            </Text>
-            {!openuiAvailable && openuiUnavailableReason ? (
-              <Text
-                style={[
-                  styles.unavailableLabel,
-                  {
-                    color: colors.mutedForeground,
-                    fontFamily: fonts.sansRegular,
-                  },
-                ]}
-              >
-                {openuiUnavailableReason}
-              </Text>
-            ) : null}
-          </View>
-          <Switch
+          <SheetToggleRow
+            icon="grid-outline"
+            label={t("chat.composer.interactiveUI")}
+            description={
+              !openuiAvailable && openuiUnavailableReason
+                ? openuiUnavailableReason
+                : undefined
+            }
             value={openuiRequested}
-            onValueChange={onToggleOpenUIRequested}
             disabled={!openuiAvailable}
+            onValueChange={(next) => onToggleOpenUIRequested?.(next)}
             accessibilityLabel={
               openuiAvailable
                 ? t("chat.mobile.addToChat.renderInteractiveUI")
                 : openuiUnavailableReason
             }
-            trackColor={{ true: colors.primary, false: colors.border }}
-            thumbColor={colors.background}
           />
-        </View>
+        </SheetRowGroup>
+
         {onSelectResponseProfile ? (
-          <View
-            style={[
-              styles.profileBox,
-              { backgroundColor: colors.muted, borderRadius: radii.lg },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: profilesOpen }}
-              onPress={() => setProfilesOpen((open) => !open)}
-              style={({ pressed }) => [
-                styles.toggleRow,
-                { opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Ionicons
-                name="sparkles-outline"
-                size={18}
-                color={colors.popoverForeground}
-              />
-              <View style={styles.toggleCopy}>
-                <Text
-                  style={[
-                    styles.toggleLabel,
-                    {
-                      color: colors.popoverForeground,
-                      fontFamily: fonts.sansMedium,
-                    },
-                  ]}
-                >
-                  {t("chat.composer.responseProfile.title")}
-                </Text>
-                <Text
-                  style={[
-                    styles.unavailableLabel,
-                    {
-                      color: colors.mutedForeground,
-                      fontFamily: fonts.sansRegular,
-                    },
-                  ]}
-                >
-                  {t(`chat.composer.responseProfile.profiles.${responseProfile}.label`)}
-                </Text>
-              </View>
-              <Ionicons
-                name={profilesOpen ? "chevron-up" : "chevron-down"}
-                size={16}
-                color={colors.mutedForeground}
-              />
-            </Pressable>
-            {profilesOpen
-              ? CHAT_RESPONSE_PROFILES.map((profile) => {
-                  const selected = profile === responseProfile;
-                  return (
-                    <Pressable
-                      key={profile}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={t(
-                        `chat.composer.responseProfile.profiles.${profile}.label`,
-                      )}
-                      onPress={() => {
-                        onSelectResponseProfile(profile);
-                        setProfilesOpen(false);
-                      }}
-                      style={({ pressed }) => [
-                        styles.profileOption,
-                        { opacity: pressed ? 0.85 : 1 },
-                      ]}
-                    >
-                      <View style={styles.toggleCopy}>
-                        <Text
-                          style={[
-                            styles.toggleLabel,
-                            {
-                              color: colors.popoverForeground,
-                              fontFamily: selected ? fonts.sansSemiBold : fonts.sansMedium,
-                            },
-                          ]}
-                        >
-                          {t(`chat.composer.responseProfile.profiles.${profile}.label`)}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.unavailableLabel,
-                            {
-                              color: colors.mutedForeground,
-                              fontFamily: fonts.sansRegular,
-                            },
-                          ]}
-                        >
-                          {t(`chat.composer.responseProfile.profiles.${profile}.description`)}
-                        </Text>
-                      </View>
-                      {selected ? (
-                        <Ionicons
-                          name="checkmark"
-                          size={18}
-                          color={colors.popoverForeground}
-                        />
-                      ) : null}
-                    </Pressable>
-                  );
-                })
-              : null}
+          <View style={styles.spaced}>
+            <SheetRowGroup>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: profilesOpen }}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setProfilesOpen((open) => !open);
+                }}
+                style={({ pressed }) => [
+                  styles.profileRow,
+                  { backgroundColor: pressed ? colors.accent : "transparent" },
+                ]}
+              >
+                <View style={[styles.profileIcon, { backgroundColor: colors.accent }]}>
+                  <Ionicons
+                    name="sparkles-outline"
+                    size={18}
+                    color={colors.popoverForeground}
+                  />
+                </View>
+                <View style={styles.profileText}>
+                  <Text
+                    style={[
+                      styles.profileLabel,
+                      { color: colors.popoverForeground, fontFamily: fonts.sansMedium },
+                    ]}
+                  >
+                    {t("chat.composer.responseProfile.title")}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.profileDescription,
+                      { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
+                    ]}
+                  >
+                    {t(`chat.composer.responseProfile.profiles.${responseProfile}.label`)}
+                  </Text>
+                </View>
+                <Ionicons
+                  name={profilesOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color={colors.mutedForeground}
+                />
+              </Pressable>
+              {profilesOpen
+                ? CHAT_RESPONSE_PROFILES.map((profile) => {
+                    const selected = profile === responseProfile;
+                    return (
+                      <Pressable
+                        key={profile}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={t(
+                          `chat.composer.responseProfile.profiles.${profile}.label`,
+                        )}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          onSelectResponseProfile(profile);
+                          setProfilesOpen(false);
+                        }}
+                        style={({ pressed }) => [
+                          styles.profileOption,
+                          { backgroundColor: pressed ? colors.accent : "transparent" },
+                        ]}
+                      >
+                        <View style={styles.profileText}>
+                          <Text
+                            style={[
+                              styles.profileLabel,
+                              {
+                                color: colors.popoverForeground,
+                                fontFamily: selected ? fonts.sansSemiBold : fonts.sansMedium,
+                              },
+                            ]}
+                          >
+                            {t(`chat.composer.responseProfile.profiles.${profile}.label`)}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.profileDescription,
+                              { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
+                            ]}
+                          >
+                            {t(`chat.composer.responseProfile.profiles.${profile}.description`)}
+                          </Text>
+                        </View>
+                        {selected ? (
+                          <Ionicons name="checkmark" size={18} color={colors.highlight} />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })
+                : null}
+            </SheetRowGroup>
           </View>
         ) : null}
-        {mcpServerCount > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: Boolean(mcpUnavailableReason) }}
-            disabled={Boolean(mcpUnavailableReason)}
-            onPress={onOpenMcpServers}
-            style={({ pressed }) => [
-              styles.toggleRow,
-              {
-                backgroundColor: colors.muted,
-                borderRadius: radii.lg,
-                opacity: mcpUnavailableReason ? 0.5 : pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name="server-outline"
-              size={18}
-              color={colors.popoverForeground}
-            />
-            <View style={styles.toggleCopy}>
-              <Text
-                style={[
-                  styles.toggleLabel,
-                  {
-                    color: colors.popoverForeground,
-                    fontFamily: fonts.sansMedium,
-                  },
-                ]}
-              >
-                {t("chat.composer.mcpServers")}
-              </Text>
-              <Text
-                style={[
-                  styles.unavailableLabel,
-                  {
-                    color: colors.mutedForeground,
-                    fontFamily: fonts.sansRegular,
-                  },
-                ]}
-              >
-                {mcpUnavailableReason ??
-                  t("chat.composer.mcpServersOn", {
-                    active: mcpActiveCount,
-                    total: mcpServerCount,
-                  })}
-              </Text>
+
+        {mcpServers.length > 0 ? (
+          <>
+            <View style={styles.sectionRow}>
+              <View style={styles.sectionCopy}>
+                <SectionLabel>{t("chat.composer.mcpServers")}</SectionLabel>
+                <Text
+                  style={[
+                    styles.sectionHint,
+                    { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
+                  ]}
+                >
+                  {mcpUnavailableReason ??
+                    t("chat.composer.mcpServersOn", {
+                      active: mcpActiveCount,
+                      total: mcpServers.length,
+                    })}
+                </Text>
+              </View>
+              {!mcpLocked && onSetAllMcpServers ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    onSetAllMcpServers(mcpActiveCount === 0);
+                  }}
+                  style={({ pressed }) => [
+                    styles.sectionAction,
+                    { opacity: pressed ? 0.6 : 1 },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: colors.highlight,
+                      fontFamily: fonts.sansMedium,
+                      fontSize: 14,
+                    }}
+                  >
+                    {mcpActiveCount === 0
+                      ? t("chat.mobile.addToChat.mcpAllOn")
+                      : t("chat.mobile.addToChat.mcpAllOff")}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={colors.mutedForeground}
-            />
-          </Pressable>
+            <SheetRowGroup>
+              {mcpServers.map((server) => (
+                <SheetToggleRow
+                  key={server.id}
+                  icon="server-outline"
+                  label={server.name}
+                  value={server.active}
+                  disabled={mcpLocked}
+                  onValueChange={() => onToggleMcpServer?.(server.id)}
+                />
+              ))}
+            </SheetRowGroup>
+          </>
         ) : null}
+
         {imageAvailable ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onCreateImage}
-            style={({ pressed }) => [
-              styles.toggleRow,
-              {
-                backgroundColor: colors.muted,
-                borderRadius: radii.lg,
-                opacity: pressed ? 0.85 : 1,
-              },
-            ]}
-          >
-            <Ionicons
-              name="image-outline"
-              size={18}
-              color={colors.popoverForeground}
-            />
-            <Text
-              style={[
-                styles.toggleLabel,
-                {
-                  color: colors.popoverForeground,
-                  fontFamily: fonts.sansMedium,
-                },
-              ]}
-            >
-              {t("chat.composer.createImage")}
-            </Text>
-          </Pressable>
+          <View style={styles.spaced}>
+            <SheetRowGroup>
+              <SheetActionRow
+                icon="image-outline"
+                label={t("chat.composer.createImage")}
+                onPress={onCreateImage}
+              />
+            </SheetRowGroup>
+          </View>
         ) : null}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 });
 
+/** Closes the sheet; switches above stay as they are, so several can be set first. */
+function DoneButton() {
+  const { colors, fonts } = useTheme();
+  const { t } = useTranslation();
+  const { close } = useBottomSheet();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => close()}
+      style={({ pressed }) => [
+        styles.done,
+        {
+          backgroundColor: pressed ? colors.accent : colors.muted,
+          transform: [{ scale: pressed ? 0.95 : 1 }],
+        },
+      ]}
+    >
+      <Text
+        style={{
+          color: colors.popoverForeground,
+          fontFamily: fonts.sansSemiBold,
+          fontSize: 14,
+        }}
+      >
+        {t("common.actions.done")}
+      </Text>
+    </Pressable>
+  );
+}
+
+function SectionLabel({ children }: { children: string }) {
+  const { colors, fonts } = useTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[
+        styles.sectionLabel,
+        { color: colors.mutedForeground, fontFamily: fonts.sansSemiBold },
+      ]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
-  title: { fontSize: 18, paddingHorizontal: 4 },
+  body: { paddingHorizontal: 12, paddingTop: 4, gap: 8 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 4,
+  },
+  title: { flex: 1, fontSize: 20 },
+  done: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   tileRow: { flexDirection: "row", gap: 8 },
   tile: {
     flex: 1,
-    aspectRatio: 1.1,
+    height: 84,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
   },
-  tileLabel: { fontSize: 13 },
-  toggleRow: {
+  tileLabel: { fontSize: 13.5 },
+  sectionLabel: {
+    fontSize: 13,
+    paddingHorizontal: 6,
+    paddingTop: 12,
+  },
+  sectionRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  sectionCopy: { flex: 1, minWidth: 0 },
+  sectionHint: { fontSize: 12.5, paddingHorizontal: 6, paddingTop: 2, paddingBottom: 2 },
+  sectionAction: {
+    minHeight: 36,
+    paddingHorizontal: 8,
+    justifyContent: "center",
+  },
+  spaced: { paddingTop: 8 },
+  // The reply style rows match components/ui/SheetRows.
+  profileRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 52,
+    minHeight: 64,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  profileBox: { overflow: "hidden" },
+  profileIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  profileText: { flex: 1, minWidth: 0 },
+  profileLabel: { fontSize: 15 },
+  profileDescription: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
   profileOption: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: 52,
-    paddingHorizontal: 14,
+    paddingLeft: 62,
+    paddingRight: 14,
     paddingVertical: 10,
   },
-  toggleCopy: { flex: 1 },
-  toggleLabel: { fontSize: 14 },
-  unavailableLabel: { fontSize: 12, marginTop: 1 },
 });

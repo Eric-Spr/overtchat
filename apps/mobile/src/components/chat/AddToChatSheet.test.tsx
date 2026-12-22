@@ -28,6 +28,12 @@ vi.mock("@/components/ui/SheetChrome", () => ({
   SheetBackdrop: () => null,
   SheetHandle: () => null,
 }));
+vi.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
+vi.mock("@/components/ui/SheetRows", () => ({
+  SheetRowGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SheetToggleRow: ({ label }: { label: string }) => <span role="switch">{label}</span>,
+  SheetActionRow: ({ label }: { label: string }) => <span>{label}</span>,
+}));
 vi.mock("@/lib/theme", () => ({
   useTheme: () => ({
     colors: {
@@ -65,6 +71,7 @@ vi.mock("@gorhom/bottom-sheet", async () => {
         return open ? <div role="dialog">{children}</div> : null;
       },
     ),
+    useBottomSheet: () => ({ close: () => {} }),
   };
 });
 vi.mock("react-native", () => {
@@ -75,6 +82,7 @@ vi.mock("react-native", () => {
     View,
     Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
     StyleSheet: { create: (value: unknown) => value },
+    useWindowDimensions: () => ({ width: 400, height: 800 }),
     Switch: ({
       value,
       disabled,
