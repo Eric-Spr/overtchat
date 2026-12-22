@@ -83,14 +83,17 @@ describe("the Android interface size plugin", () => {
 
   // The activity's resources follow the interface size, so measured with
   // them a tablet at 140% looked like a phone and was locked to portrait.
-  it("leaves the tablet check to the system's density, which the interface size does not change", () => {
+  // modules/ui-scale also scales the system's display metrics, for libraries
+  // that convert with them; only the system's configuration stays physical.
+  it("leaves the tablet check to the system's configuration, which the interface size does not change", () => {
     const patched = addActivityScale(addRotationRule(MAIN_ACTIVITY));
     const rule = patched.slice(
       patched.indexOf("private fun applyOrientationForScreenSize"),
       patched.indexOf("override fun onConfigurationChanged"),
     );
-    expect(rule).toContain("android.content.res.Resources.getSystem()");
+    expect(rule).toContain("android.content.res.Resources.getSystem().configuration");
     expect(rule).not.toMatch(/\bresources\.(displayMetrics|configuration)/);
+    expect(rule).not.toContain("displayMetrics");
   });
 
   it("joins the tablet rotation plugin's configuration handler, which runs first", () => {

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   Linking,
+  PixelRatio,
   Pressable,
   Text,
   useWindowDimensions,
@@ -19,9 +20,13 @@ import {
 } from "@overtchat/shared";
 import { useServerUrl } from "@/lib/server-url";
 import { useTheme } from "@/lib/theme";
+import { webViewPointsPerCssPixel } from "@/lib/uiScale";
 import { MarkdownBody } from "./MarkdownBody";
 
 const MAX_CARD_HEIGHT = 4000;
+
+// The WebView's own density, to turn the heights it reports into points.
+const PIXEL_RATIO_SCRIPT = `window.ReactNativeWebView?.postMessage(JSON.stringify({ type: "pixel-ratio", value: window.devicePixelRatio })); true;`;
 
 export function OpenUICard({
   messageId,
@@ -46,7 +51,14 @@ export function OpenUICard({
   const ref = useRef<WebView>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [height, setHeight] = useState(160);
+  // The content's height in CSS pixels; null until the page reports one.
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
+  // Differs from 1 at another interface size on Android (Settings › Appearance).
+  const [pointsPerCssPixel, setPointsPerCssPixel] = useState(1);
+  const height =
+    contentHeight === null
+      ? 160
+      : Math.max(80, Math.ceil(contentHeight * pointsPerCssPixel) + 8);
   const oversized = height > MAX_CARD_HEIGHT;
   // Leave room to scroll the chat outside a card that needs its own scroll.
   const cardHeight = oversized ? Math.min(1200, Math.floor(windowHeight * 0.6)) : height;
@@ -146,6 +158,7 @@ export function OpenUICard({
         javaScriptCanOpenWindowsAutomatically={false}
         setSupportMultipleWindows
         onShouldStartLoadWithRequest={(request) => request.url === uri}
+        injectedJavaScript={PIXEL_RATIO_SCRIPT}
         onError={() => setFailed(true)}
         onHttpError={() => setFailed(true)}
         onContentProcessDidTerminate={() => setFailed(true)}
@@ -159,7 +172,11 @@ export function OpenUICard({
               typeof data.height === "number" &&
               Number.isFinite(data.height)
             )
-              setHeight(Math.max(80, Math.ceil(data.height) + 8));
+              setContentHeight(data.height);
+            else if (data.type === "pixel-ratio")
+              setPointsPerCssPixel(
+                webViewPointsPerCssPixel(data.value, PixelRatio.get()),
+              );
             else if (
               data.type === "action" &&
               onAction &&
