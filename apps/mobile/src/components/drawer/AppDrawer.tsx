@@ -56,7 +56,8 @@ import { toastError } from "@/lib/toast";
 import { useChatActions } from "@/components/chat/useChatActions";
 import { AgentsDrawer } from "./AgentsDrawer";
 import { ChatRowMenu } from "./ChatRowMenu";
-import { CreateProjectSheet } from "./CreateProjectSheet";
+import { CreateProjectSheet, type ProjectDetails } from "./CreateProjectSheet";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { agentSessionStateColor } from "@/components/agents/AgentSessionStatus";
 import { ChatRowMark } from "./ChatRowMark";
 import { DrawerModeToggle } from "./DrawerModeToggle";
@@ -311,9 +312,9 @@ export function AppDrawer({
     router.navigate("/chat");
   }
 
-  function submitCreateProject(name: string) {
+  function submitCreateProject(details: ProjectDetails) {
     createProjectMutation.mutate(
-      { name },
+      details,
       {
         onSuccess: ({ id }) => {
           createProjectSheetRef.current?.dismiss();
@@ -713,6 +714,7 @@ function ProjectRow({
           },
         ]}
       >
+        <ProjectIcon project={project} />
         <Text
           numberOfLines={1}
           style={[

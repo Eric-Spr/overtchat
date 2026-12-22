@@ -1251,7 +1251,12 @@ export function ChatArea({
         scheduledTaskName={scheduledTaskName}
         project={
           project && !(renderEmptyState && showEmptyState)
-            ? { id: project.id, name: project.name }
+            ? {
+                id: project.id,
+                name: project.name,
+                icon: project.icon,
+                color: project.color,
+              }
             : undefined
         }
         contextUsage={contextUsage}

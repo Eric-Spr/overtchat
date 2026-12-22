@@ -15,7 +15,11 @@ import {
   PinOff,
   Trash2,
 } from "lucide-react";
-import type { ChatKind } from "@overtchat/shared";
+import type {
+  ChatKind,
+  ProjectColorId,
+  ProjectIconId,
+} from "@overtchat/shared";
 import { cn } from "@/lib/utils";
 import { AgentSessionStatusIcon } from "@/components/agents/AgentSessionStatus";
 import { groupByDate } from "@/lib/dateGroups";
@@ -27,6 +31,7 @@ import {
 } from "@/lib/queries/chats";
 import { getErrorMessage } from "@/lib/errors";
 import { useSidebar } from "@/components/sidebar-context";
+import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { motionClasses } from "@/lib/motion";
@@ -50,6 +55,8 @@ interface DatedChat extends Chat {
 export interface ProjectOption {
   id: string;
   name: string;
+  icon: ProjectIconId | null;
+  color: ProjectColorId | null;
 }
 
 export function SidebarChatList({
@@ -412,6 +419,12 @@ export function SidebarItem({
                                   "text-muted-foreground",
                               )}
                             >
+                              <ProjectIcon
+                                project={p}
+                                className={cn(
+                                  p.id === currentProjectId && "opacity-60",
+                                )}
+                              />
                               <span className="truncate">{p.name}</span>
                             </Menu.Item>
                           ))}
