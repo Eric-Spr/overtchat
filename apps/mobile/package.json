@@ -1,7 +1,7 @@
 {
   "name": "@overtchat/mobile",
   "main": "expo-router/entry",
-  "version": "1.32.5",
+  "version": "1.32.6",
   "private": true,
   "scripts": {
     "dev": "expo start --host=lan",
