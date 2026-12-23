@@ -347,10 +347,6 @@ function MessageBubbleView({
               .join(" · ")}
           </Text>
         )}
-        {streaming && !hasAnyText ? (
-          // eslint-disable-next-line i18next/no-literal-string -- Streaming cursor glyph
-          <Text style={{ color: colors.mutedForeground }}>▍</Text>
-        ) : null}
         {showActions ? (
           <MessageActions
             copied={copied}

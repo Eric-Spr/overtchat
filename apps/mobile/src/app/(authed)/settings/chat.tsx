@@ -19,6 +19,7 @@ import {
   useWebSearchEnabled,
 } from "@/lib/toolPreferences";
 import { useSettingsQuery, useSettingsMutation } from "@/lib/queries/settings";
+import { THINKING_STYLES } from "@overtchat/shared/thinking-style";
 import type { AvailableMcpServer } from "@overtchat/shared/admin-settings";
 
 export default function ChatSettings() {
@@ -32,6 +33,10 @@ export default function ChatSettings() {
   );
   const mutation = useSettingsMutation();
   useRefreshOnFocus(query.refetch);
+  const thinkingStyleOptions = THINKING_STYLES.map((value) => ({
+    value,
+    label: t(`settings.general.messages.thinkingStyle.options.${value}`),
+  }));
   const toolAccessOptions = [
     { value: "always", label: t("tools.accessChoice.alwaysAvailable") },
     { value: "on-demand", label: t("tools.accessChoice.onDemand") },
@@ -62,6 +67,13 @@ export default function ChatSettings() {
           value={prefs.activityPanel}
           options={activityPanelOptions}
           onChange={(activityPanel) => setChatPreferences({ activityPanel })}
+        />
+        <Choice
+          title={t("settings.general.messages.thinkingStyle.title")}
+          detail={t("settings.mobile.chat.thinkingStyleDetail")}
+          value={prefs.thinkingStyle}
+          options={thinkingStyleOptions}
+          onChange={(thinkingStyle) => setChatPreferences({ thinkingStyle })}
         />
         <Toggle
           title={t("settings.general.messages.messageStats.title")}

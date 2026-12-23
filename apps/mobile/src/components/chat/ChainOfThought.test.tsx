@@ -39,6 +39,7 @@ vi.mock("@/lib/api", () => ({ getApiBase: () => "https://server.test" }));
 vi.mock("@/lib/auth/useAuthCookie", () => ({ useAuthCookie: () => null }));
 const chatPreferences = vi.hoisted(() => ({
   activityPanel: "live" as ActivityPanelPreference,
+  thinkingStyle: "plain" as "plain" | "words" | "blob" | "decode",
 }));
 vi.mock("@/lib/chatPreferences", () => ({
   useChatPreferences: () => chatPreferences,
@@ -82,6 +83,7 @@ vi.mock("@/lib/theme", () => ({
       mutedForeground: "#888",
       destructive: "#ef4444",
       border: "#333",
+      ring: "#4081d2",
     },
     fonts: { sansRegular: "System", sansMedium: "System", mono: "Menlo" },
   }),
@@ -95,7 +97,12 @@ vi.mock("react-native", () => {
   return {
     View,
     ScrollView: View,
-    Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+    AccessibilityInfo: undefined,
+    Text: ({ children, style }: { children?: ReactNode; style?: unknown }) => (
+      <span data-font={JSON.stringify(style ?? null).includes("Menlo") ? "mono" : undefined}>
+        {children}
+      </span>
+    ),
     Image: () => null,
     Linking: { openURL: async () => {} },
     ActivityIndicator: () => <span data-testid="spinner" />,
@@ -121,6 +128,19 @@ vi.mock("react-native", () => {
   };
 });
 
+vi.mock("react-native-svg", () => {
+  const Group = ({ children }: { children?: ReactNode }) => <g>{children}</g>;
+  return {
+    default: ({ children }: { children?: ReactNode }) => <svg data-blob="">{children}</svg>,
+    Defs: Group,
+    G: Group,
+    RadialGradient: Group,
+    Stop: () => null,
+    Path: ({ d }: { d: string }) => <path d={d} />,
+  };
+});
+
+import { THINKING_VERBS } from "@overtchat/shared/thinking-style";
 import { ChainOfThought, ResponsePending } from "./ChainOfThought";
 import { formatResponseElapsed, ResponseStartContext } from "./ResponseTimer";
 
@@ -151,6 +171,8 @@ afterEach(async () => {
   await act(async () => root.unmount());
   vi.unstubAllGlobals();
   chatPreferences.activityPanel = "live";
+  chatPreferences.thinkingStyle = "plain";
+  vi.useRealTimers();
 });
 
 const search: SearchFilesPart = {
@@ -770,4 +792,112 @@ it("counts the wait in a chip from three seconds on, only while active", async (
   } finally {
     vi.useRealTimers();
   }
+});
+
+const thinking = { type: "reasoning" as const, text: "Let me see.", state: "streaming" };
+const verbs = (form: "active" | "settled") =>
+  THINKING_VERBS.map((verb) => i18n.t(`chat.activity.verbs.${verb}.${form}`));
+
+it("keeps the spinner and the plain label by default", async () => {
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thinking]} active />);
+  });
+  expect(container.querySelector('[data-testid="spinner"]')).not.toBeNull();
+  expect(container.textContent).toContain("Thinking");
+});
+
+it("plays with verbs while thinking, but names tools as they are", async () => {
+  vi.useFakeTimers();
+  chatPreferences.thinkingStyle = "words";
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thinking]} active />);
+  });
+  expect(container.querySelector('[data-testid="spinner"]')).toBeNull();
+  const first = verbs("active").find((verb) => container.textContent?.includes(verb));
+  expect(first).toBeDefined();
+  expect(container.textContent).not.toContain("Thinking");
+
+  await act(async () => {
+    vi.advanceTimersByTime(2500);
+  });
+  expect(container.textContent).not.toContain(first);
+  expect(verbs("active").some((verb) => container.textContent?.includes(verb))).toBe(true);
+
+  await act(async () => {
+    root.render(
+      <ChainOfThought
+        parts={[thinking, { ...search, state: "input-available", output: undefined }]}
+        active
+      />,
+    );
+  });
+  expect(container.textContent).toContain('Searching files for "zebra protocol"');
+});
+
+it("sums up wordplay thinking with a verb in the past and its seconds", async () => {
+  vi.useFakeTimers();
+  chatPreferences.thinkingStyle = "words";
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thinking]} active />);
+  });
+  await act(async () => {
+    vi.advanceTimersByTime(4000);
+  });
+  await act(async () => {
+    root.render(<ChainOfThought parts={[{ ...thinking, state: "done" }]} active={false} />);
+  });
+  const text = container.textContent ?? "";
+  expect(verbs("settled").some((verb) => text.includes(`${verb} for 4s`))).toBe(true);
+  expect(text).not.toContain("Thought for");
+});
+
+it("draws a blob instead of the spinner while live", async () => {
+  vi.useFakeTimers();
+  chatPreferences.thinkingStyle = "blob";
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thinking]} active />);
+  });
+  expect(container.querySelector('[data-testid="spinner"]')).toBeNull();
+  const shape = () => container.querySelector("path")?.getAttribute("d");
+  const before = shape();
+  expect(before).toMatch(/^M.*Z$/);
+  await act(async () => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(shape()).not.toBe(before);
+  expect(container.textContent).toContain("Thinking");
+
+  await act(async () => {
+    root.render(<ChainOfThought parts={[{ ...thinking, state: "done" }]} active={false} />);
+  });
+  expect(container.querySelector("[data-blob]")).toBeNull();
+});
+
+it("decodes the live label into place and starts over for a new step", async () => {
+  vi.useFakeTimers();
+  chatPreferences.thinkingStyle = "decode";
+  await act(async () => {
+    root.render(<ChainOfThought parts={[thinking]} active />);
+  });
+  const label = () => container.querySelector('[data-font="mono"]')?.textContent;
+  expect(label()).toHaveLength("Thinking".length);
+  expect(label()).not.toBe("Thinking");
+  await act(async () => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(label()).toBe("Thinking");
+
+  await act(async () => {
+    root.render(
+      <ChainOfThought
+        parts={[thinking, { ...search, state: "input-available", output: undefined }]}
+        active
+      />,
+    );
+  });
+  expect(label()).not.toBe('Searching files for "zebra protocol"');
+  await act(async () => {
+    vi.advanceTimersByTime(1000);
+  });
+  expect(label()).toBe('Searching files for "zebra protocol"');
 });

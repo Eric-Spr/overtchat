@@ -56,6 +56,7 @@ import {
   type WebSearchResult,
 } from "@overtchat/shared";
 import { agentThoughtPreview } from "@overtchat/shared/agent-presentation";
+import { THINKING_VERBS, thinkingVerbAt } from "@overtchat/shared/thinking-style";
 import type { DynamicToolUIPart } from "ai";
 import { useFormatLocale } from "@/components/I18nProvider";
 import { getApiBase } from "@/lib/api";
@@ -71,6 +72,7 @@ import { McpToolSheet } from "./McpToolSheet";
 import { CodeExecutionFiles } from "./CodeExecutionFiles";
 import { MarkdownBody } from "./MarkdownBody";
 import { ElapsedChip } from "./ResponseTimer";
+import { DecodedLabel, ThinkingBlob, ThinkingStar, ThinkingVerb } from "./ThinkingStatus";
 
 type ReasoningPart = { type: "reasoning"; text: string; state?: string };
 export type ActivityPart =
@@ -139,7 +141,9 @@ function ChainOfThoughtView({
 }) {
   const { colors, fonts } = useTheme();
   const { t } = useTranslation();
-  const { activityPanel } = useChatPreferences();
+  const { activityPanel, thinkingStyle } = useChatPreferences();
+  // Where the wordplay verbs start, so replies do not all open alike.
+  const [verbSeed] = useState(() => Math.floor(Math.random() * THINKING_VERBS.length));
   const [toggled, setToggled] = useLayoutState<boolean | null>(null);
   const open = toggled ?? (activityPanel === "always" || (activityPanel === "live" && streaming));
   const [thoughtOverrides, setThoughtOverrides] = useLayoutState<Record<number, boolean>>({});
@@ -203,6 +207,22 @@ function ChainOfThoughtView({
     ? { part: firstStep.part, index: firstStep.index }
     : null;
   const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? false : open;
+  const toolActive = last !== undefined && isTool(last);
+  // Thinking spells only rename thinking; a tool keeps its real description.
+  const verbLive = active && thinkingStyle === "words" && !toolActive;
+  // Each new stretch of thinking opens with the next verb.
+  const verbStart = verbSeed + parts.filter(isReasoning).length;
+  const settledVerb =
+    !active && thinkingStyle === "words" && lastTool === undefined && duration > 0
+      ? t("chat.activity.verbSettledForSeconds", {
+          verb: t(`chat.activity.verbs.${thinkingVerbAt(duration * 1000, verbSeed)}.settled`),
+          duration,
+        })
+      : null;
+  const labelStyle = [
+    styles.headerLabel,
+    { color: colors.foreground, fontFamily: fonts.sansMedium },
+  ];
 
   return (
     <View style={styles.wrap}>
@@ -216,23 +236,31 @@ function ChainOfThoughtView({
         hitSlop={6}
         style={({ pressed }) => [styles.header, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <StatusIcon
-          active={active}
-          toolKind={toolKind}
-          failed={lastToolFailed}
-          color={colors.mutedForeground}
-        />
-        <ShimmerLabel active={active}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.headerLabel,
-              { color: colors.foreground, fontFamily: fonts.sansMedium },
-            ]}
-          >
-            {label}
-          </Text>
-        </ShimmerLabel>
+        {active && thinkingStyle === "words" ? (
+          <ThinkingStar active />
+        ) : active && thinkingStyle === "blob" ? (
+          <ThinkingBlob motion={toolActive ? "tool" : "think"} />
+        ) : active && thinkingStyle === "decode" ? null : settledVerb ? (
+          <ThinkingStar active={false} />
+        ) : (
+          <StatusIcon
+            active={active}
+            toolKind={toolKind}
+            failed={lastToolFailed}
+            color={colors.mutedForeground}
+          />
+        )}
+        {verbLive ? (
+          <ThinkingVerb key={verbStart} seed={verbStart} style={labelStyle} />
+        ) : active && thinkingStyle === "decode" ? (
+          <DecodedLabel text={label} style={labelStyle} />
+        ) : (
+          <ShimmerLabel active={active && thinkingStyle === "plain"}>
+            <Text numberOfLines={1} style={labelStyle}>
+              {settledVerb ?? label}
+            </Text>
+          </ShimmerLabel>
+        )}
         {active ? <ElapsedChip /> : null}
         <Feather
           name={expanded ? "chevron-up" : "chevron-down"}

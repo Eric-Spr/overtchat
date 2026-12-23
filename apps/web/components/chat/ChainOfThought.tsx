@@ -65,6 +65,12 @@ import {
 } from "@overtchat/shared";
 import { parseMcpToolName } from "@overtchat/shared";
 import { agentThoughtPreview } from "@overtchat/shared/agent-presentation";
+import {
+  DEFAULT_THINKING_STYLE,
+  THINKING_VERBS,
+  parseThinkingStyle,
+  thinkingVerbAt,
+} from "@overtchat/shared/thinking-style";
 import type { DynamicToolUIPart } from "ai";
 import { CodeRunFiles } from "./CodeExecutionFiles";
 import { CalendarLogo } from "@/components/CalendarLogo";
@@ -73,9 +79,12 @@ import { CalendarStep } from "./CalendarStep";
 import { GmailStep } from "./GmailStep";
 import { ScheduledTaskStep } from "./ScheduledTaskStep";
 import { ThinkingContent } from "./ThinkingContent";
+import { DecodedLabel, ThinkingBlob, ThinkingStar, ThinkingVerb } from "./ThinkingStatus";
 import { ElapsedChip } from "./ResponseTimer";
 import { serverUrl } from "@/lib/api-url";
+import { useLocalStorage } from "@/lib/useLocalStorage";
 import { useActivityPanelPreference } from "@/lib/chat/activity-expansion";
+import { THINKING_STYLE_STORAGE_KEY } from "@/lib/chat/thinking-style";
 
 type ReasoningPart = { type: "reasoning"; text: string; state?: string };
 export type ActivityPart =
@@ -144,6 +153,14 @@ export function ChainOfThought({
 }) {
   const { t } = useTranslation();
   const [activityPanel] = useActivityPanelPreference();
+  const [storedThinkingStyle] = useLocalStorage<string>(
+    THINKING_STYLE_STORAGE_KEY,
+    DEFAULT_THINKING_STYLE,
+  );
+  const thinkingStyle = parseThinkingStyle(storedThinkingStyle);
+  // Where the wordplay verbs start, so turns do not all open alike.
+  const [verbSeed] = useState(() => Math.floor(Math.random() * THINKING_VERBS.length));
+  // A click wins; until then the device preference decides, live.
   const [toggled, setToggled] = useState<boolean | null>(null);
   const open = toggled ?? (activityPanel === "always" || (activityPanel === "live" && streaming));
   const [thoughtOverrides, setThoughtOverrides] = useState<Record<number, boolean>>({});
@@ -211,6 +228,19 @@ export function ChainOfThought({
     ? { part: firstStep.part, index: firstStep.index }
     : null;
   const expanded = onlyThought ? thoughtOverrides[onlyThought.index] ?? false : open;
+  const toolActive = last !== undefined && isTool(last);
+  // Wordplay only renames thinking; a tool keeps its real description.
+  const verbLive = active && thinkingStyle === "words" && !toolActive;
+  // Each new stretch of thinking opens with the next verb.
+  const verbStart = verbSeed + parts.filter(isReasoning).length;
+  const settledVerb =
+    !active && thinkingStyle === "words" && lastTool === undefined && duration > 0
+      ? t("chat.activity.verbSettledForSeconds", {
+          verb: t(`chat.activity.verbs.${thinkingVerbAt(duration * 1000, verbSeed)}.settled`),
+          duration,
+        })
+      : null;
+  const shimmer = active && (thinkingStyle === "plain" || thinkingStyle === "words");
 
   function setThoughtOpen(index: number, next: boolean) {
     setThoughtOverrides((previous) => ({ ...previous, [index]: next }));
@@ -226,17 +256,35 @@ export function ChainOfThought({
         aria-expanded={expanded}
         className="group/cot flex w-full items-center gap-2 py-1 text-left text-muted-foreground motion-colors hover:text-foreground"
       >
-        <StatusIcon
-          className={cn("size-4 shrink-0", active && motionClasses.spinner)}
-        />
-        <span
-          className={cn(
-            "min-w-0 truncate font-medium",
-            active ? `${motionClasses.shimmer} text-foreground` : "text-foreground",
-          )}
-        >
-          {label}
-        </span>
+        {active && thinkingStyle === "words" ? (
+          <ThinkingStar active />
+        ) : active && thinkingStyle === "blob" ? (
+          <ThinkingBlob motion={toolActive ? "tool" : "think"} />
+        ) : active && thinkingStyle === "decode" ? null : settledVerb ? (
+          <ThinkingStar active={false} />
+        ) : (
+          <StatusIcon
+            className={cn("size-4 shrink-0", active && motionClasses.spinner)}
+          />
+        )}
+        {verbLive ? (
+          <ThinkingVerb
+            key={verbStart}
+            seed={verbStart}
+            className={cn("font-medium text-foreground", motionClasses.shimmer)}
+          />
+        ) : active && thinkingStyle === "decode" ? (
+          <DecodedLabel text={label} className="text-foreground" />
+        ) : (
+          <span
+            className={cn(
+              "min-w-0 truncate font-medium text-foreground",
+              shimmer && motionClasses.shimmer,
+            )}
+          >
+            {settledVerb ?? label}
+          </span>
+        )}
         {active && <ElapsedChip />}
         <ChevronDown
           className={cn(
