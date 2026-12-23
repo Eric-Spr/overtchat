@@ -1375,17 +1375,15 @@ describe("native agent screen workflows", () => {
   });
   it("remembers model and effort changes for the next session, but only once applied", async () => {
     await render();
+    // The pill opens the model list, which stays open with the thinking levels.
     await click("Model, effort, and permissions");
     mocks.send.mockRejectedValueOnce(new Error("Model unavailable"));
-    await click("Model");
     await click("Second model");
     expect(mocks.storage.has("overtchat.agentCreatePreferences")).toBe(false);
-    await click("Model");
     await click("Second model");
     expect(
       JSON.parse(mocks.storage.get("overtchat.agentCreatePreferences")!),
     ).toEqual({ providerPreferences: { codex: { model: "second" } } });
-    await click("Reasoning effort");
     await click("High");
     expect(
       JSON.parse(mocks.storage.get("overtchat.agentCreatePreferences")!),
@@ -1605,9 +1603,7 @@ describe("native agent screen workflows", () => {
     await renderNewAgent();
     await input("Hello");
     await click("Model, effort, and permissions");
-    await click("Model");
     await click("Second model");
-    await click("Reasoning effort");
     await click("High");
     await click("Done");
     await click("Send message");
