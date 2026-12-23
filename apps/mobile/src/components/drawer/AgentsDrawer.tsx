@@ -2,10 +2,11 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { FlashList } from "@shopify/flash-list";
+import { BlurTargetView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useMemo, useRef, useState } from "react";
+import { type ComponentRef, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -97,6 +98,8 @@ export function AgentsDrawer({
 }) {
   const { colors, fonts, radii } = useTheme();
   const { t } = useTranslation();
+  // The list, so the start bar floating over its end can blur it.
+  const listBlurRef = useRef<ComponentRef<typeof View>>(null);
   const [grouping, setGroupingState] = useState<AgentDrawerGrouping>(readGrouping);
   const [collapsed, setCollapsedState] = useState<string[]>(readCollapsed);
   const [archiveOpen, setArchiveOpen] = useState(() => SecureStore.getItem("overtchat.drawer.archiveOpen") === "1");
@@ -257,6 +260,7 @@ export function AgentsDrawer({
   return (
     <>
       <View style={styles.list}>
+        <BlurTargetView ref={listBlurRef} style={styles.list}>
         <FlashList<AgentDrawerEntry>
           // A refresh that fails keeps the sessions already listed; the next
           // poll tries again. Only a list that never loaded shows the error.
@@ -419,7 +423,9 @@ export function AgentsDrawer({
             }
           }}
         />
+        </BlurTargetView>
         <DrawerStartBar
+          blurTarget={listBlurRef}
           label={t("sidebar.nav.newAgent")}
           onStart={() => startSession()}
           searchPlaceholder={t("sidebar.nav.searchAgents")}

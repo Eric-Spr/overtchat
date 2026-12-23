@@ -3,13 +3,14 @@ import { i18n } from "@overtchat/shared/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { FlashList } from "@shopify/flash-list";
+import { BlurTargetView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import { router, usePathname } from "expo-router";
 import {
   useDrawerStatus,
   type DrawerContentComponentProps,
 } from "expo-router/drawer";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
@@ -83,6 +84,8 @@ export function AppDrawer({
   const theme = useTheme();
   const { colors, radii, fonts } = theme;
   const { t } = useTranslation();
+  // The list, so the start bar floating over its end can blur it.
+  const listBlurRef = useRef<ComponentRef<typeof View>>(null);
   const {
     activeChatId: sessionChatId,
     openChat: openSession,
@@ -395,6 +398,7 @@ export function AppDrawer({
           )}
 
           <View style={styles.list}>
+            <BlurTargetView ref={listBlurRef} style={styles.list}>
             <FlashList<ListEntry>
               data={isPending || error ? [] : entries}
               ListEmptyComponent={
@@ -525,7 +529,9 @@ export function AppDrawer({
                 }
               }}
             />
+            </BlurTargetView>
             <DrawerStartBar
+              blurTarget={listBlurRef}
               label={t("sidebar.nav.newChat")}
               onStart={startNewChatHere}
               searchPlaceholder={t("sidebar.nav.searchChats")}

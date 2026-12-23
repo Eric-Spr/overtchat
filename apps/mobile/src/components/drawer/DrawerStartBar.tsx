@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/lib/theme";
-import { DrawerBarBackdrop } from "./DrawerBarBackdrop";
+import { DrawerBarBackdrop, type DrawerBlurTarget } from "./DrawerBarBackdrop";
 
 /** Room a list leaves at its end so its last row can scroll clear of the bar. */
 export const DRAWER_START_BAR_SPACE = 64;
@@ -17,6 +17,7 @@ export function DrawerStartBar({
   searchPlaceholder,
   searchLabel,
   onSearch,
+  blurTarget,
 }: {
   label: string;
   onStart: () => void;
@@ -24,11 +25,13 @@ export function DrawerStartBar({
   searchPlaceholder: string;
   searchLabel: string;
   onSearch: () => void;
+  /** The list under the bar, to show through frosted where the device can blur. */
+  blurTarget?: DrawerBlurTarget;
 }) {
   const { colors, radii, fonts } = useTheme();
   return (
     <View style={styles.bar} pointerEvents="box-none">
-      <DrawerBarBackdrop />
+      <DrawerBarBackdrop blurTarget={blurTarget} />
       <View
         style={[
           styles.capsule,
