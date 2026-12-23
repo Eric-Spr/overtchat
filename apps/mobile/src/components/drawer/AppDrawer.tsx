@@ -61,7 +61,7 @@ import { ProjectIcon } from "@/components/projects/ProjectIcon";
 import { agentSessionStateColor } from "@/components/agents/AgentSessionStatus";
 import { ChatRowMark } from "./ChatRowMark";
 import { DrawerModeToggle } from "./DrawerModeToggle";
-import { DrawerStartBar } from "./DrawerStartBar";
+import { DRAWER_START_BAR_SPACE, DrawerStartBar } from "./DrawerStartBar";
 
 /** How old the chat list may be when the drawer opens before it is asked for again. */
 const DRAWER_OPEN_REFRESH_MS = 5_000;
@@ -525,16 +525,17 @@ export function AppDrawer({
                 }
               }}
             />
+            <DrawerStartBar
+              label={t("sidebar.nav.newChat")}
+              onStart={startNewChatHere}
+              searchPlaceholder={t("sidebar.nav.searchChats")}
+              searchLabel={t("sidebar.nav.searchChats")}
+              onSearch={() => {
+                props.navigation.closeDrawer();
+                router.push("/search");
+              }}
+            />
           </View>
-          <DrawerStartBar
-            label={t("sidebar.nav.newChat")}
-            onStart={startNewChatHere}
-            searchLabel={t("sidebar.nav.searchChats")}
-            onSearch={() => {
-              props.navigation.closeDrawer();
-              router.push("/search");
-            }}
-          />
         </>
       )}
 
@@ -840,7 +841,7 @@ const styles = StyleSheet.create({
   newChatText: { fontSize: 15 },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 12 },
   list: { flex: 1 },
-  listContent: { paddingHorizontal: 8, paddingBottom: 16 },
+  listContent: { paddingHorizontal: 8, paddingBottom: DRAWER_START_BAR_SPACE },
   sectionLabel: {
     fontSize: 11,
     textTransform: "uppercase",

@@ -52,7 +52,7 @@ import { useTheme } from "@/lib/theme";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { useNow } from "@/lib/useNow";
 import { agentSessionRowMenuItems } from "./agentSessionRowMenu";
-import { DrawerStartBar } from "./DrawerStartBar";
+import { DRAWER_START_BAR_SPACE, DrawerStartBar } from "./DrawerStartBar";
 
 // Kept per device, like the web sidebar's grouping and folded groups.
 const GROUPING_KEY = "overtchat.drawer.agentGrouping";
@@ -419,16 +419,17 @@ export function AgentsDrawer({
             }
           }}
         />
+        <DrawerStartBar
+          label={t("sidebar.nav.newAgent")}
+          onStart={() => startSession()}
+          searchPlaceholder={t("sidebar.nav.searchAgents")}
+          searchLabel={t("sidebar.mobile.agents.searchSessionsLabel")}
+          onSearch={() => {
+            onNavigate();
+            router.push({ pathname: "/agents/history", params: { focus: "1" } });
+          }}
+        />
       </View>
-      <DrawerStartBar
-        label={t("sidebar.nav.newAgent")}
-        onStart={() => startSession()}
-        searchLabel={t("sidebar.mobile.agents.searchSessionsLabel")}
-        onSearch={() => {
-          onNavigate();
-          router.push({ pathname: "/agents/history", params: { focus: "1" } });
-        }}
-      />
       <AgentSessionRenameSheet sheetRef={renameRef} target={renameTarget} />
     </>
   );
@@ -763,7 +764,7 @@ function AgentSessionRenameSheet({
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
-  listContent: { paddingHorizontal: 8, paddingBottom: 16 },
+  listContent: { paddingHorizontal: 8, paddingBottom: DRAWER_START_BAR_SPACE },
   listLabel: {
     flexDirection: "row",
     alignItems: "center",
