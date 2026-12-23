@@ -15,11 +15,7 @@ import {
   PinOff,
   Trash2,
 } from "lucide-react";
-import type {
-  ChatKind,
-  ProjectColorId,
-  ProjectIconId,
-} from "@overtchat/shared";
+import type { ChatKind, ProjectColorId } from "@overtchat/shared";
 import { cn } from "@/lib/utils";
 import { AgentSessionStatusIcon } from "@/components/agents/AgentSessionStatus";
 import { groupByDate } from "@/lib/dateGroups";
@@ -55,7 +51,8 @@ interface DatedChat extends Chat {
 export interface ProjectOption {
   id: string;
   name: string;
-  icon: ProjectIconId | null;
+  /** A symbol's id or an emoji; see `resolveProjectAppearance`. */
+  icon: string | null;
   color: ProjectColorId | null;
 }
 
