@@ -485,7 +485,9 @@ function NewAgent({
           })()}
           onSettings={() => {
             Keyboard.dismiss();
-            setSettings("settings");
+            // As in chats, the model pill opens the model list; the other
+            // agent settings are one step back from there.
+            setSettings("models");
           }}
           onPermissions={() => {
             Keyboard.dismiss();

@@ -3,6 +3,7 @@ import {
   type BottomSheetBackdropProps,
   BottomSheetModal,
   BottomSheetScrollView,
+  type BottomSheetScrollViewMethods,
   BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
 import { SheetBackdrop, SheetHandle } from "@/components/ui/SheetChrome";
@@ -36,6 +37,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ModelBrandIcon } from "@/components/ModelBrandIcon";
+import { ModelOptionRow, ThinkingChips } from "@/components/ModelPickerParts";
 import { modelCapabilities } from "@/lib/modelCapabilities";
 import { rememberRecentModel, useRecentModelIds } from "@/lib/recentModels";
 import { reasoningOptionsForControls } from "@/lib/reasoning";
@@ -82,6 +84,7 @@ export const ModelPickerSheet = forwardRef<
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const modalRef = useRef<BottomSheetModal>(null);
+  const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
   const [search, setSearch] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const preferences = useModelPreferences();
@@ -147,12 +150,17 @@ export const ModelPickerSheet = forwardRef<
     [],
   );
 
-  const pick = (id: string) => {
+  const pick = (model: PublicModelConfig) => {
     Haptics.selectionAsync().catch(() => {});
-    rememberRecentModel(id);
-    onSelect(id);
+    rememberRecentModel(model.id);
+    onSelect(model.id);
     setSearch("");
-    modalRef.current?.dismiss();
+    Keyboard.dismiss();
+    // A model with thinking levels is usually chosen together with one, so
+    // the sheet stays up and shows them; otherwise the choice is complete.
+    const levels = reasoningOptionsForControls(model.capabilities?.reasoningControls);
+    if (levels.length > 1) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    else modalRef.current?.dismiss();
   };
 
   const renderRows = (list: PublicModelConfig[]) => (
@@ -163,7 +171,7 @@ export const ModelPickerSheet = forwardRef<
           model={model}
           selected={model.id === selectedId}
           isDefault={defaultModelId === model.id}
-          onPress={() => pick(model.id)}
+          onPress={() => pick(model)}
         />
       ))}
     </View>
@@ -189,6 +197,7 @@ export const ModelPickerSheet = forwardRef<
       handleIndicatorStyle={{ backgroundColor: colors.mutedForeground }}
     >
       <BottomSheetScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.body,
           { paddingBottom: 20 + insets.bottom },
@@ -413,88 +422,24 @@ function ReasoningPicker({
   modelLabel?: string;
   onSelect: (level: ModelReasoningLevel) => void;
 }) {
-  const { colors, fonts } = useTheme();
   const { t } = useTranslation();
   return (
-    <View style={[styles.reasoning, { backgroundColor: colors.muted }]}>
-      <View style={styles.reasoningHeader}>
-        <Ionicons name="bulb-outline" size={16} color={colors.popoverForeground} />
-        <Text
-          style={{
-            color: colors.popoverForeground,
-            fontFamily: fonts.sansMedium,
-            fontSize: 14,
-          }}
-        >
-          {t("app.modelPicker.thinking")}
-        </Text>
-        {modelLabel ? (
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.reasoningModel,
-              { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
-            ]}
-          >
-            {modelLabel}
-          </Text>
-        ) : null}
-      </View>
-      <View accessibilityRole="radiogroup" style={styles.reasoningOptions}>
-        {options.map((option) => {
-          const on = option === selected;
-          return (
-            <Pressable
-              key={option}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={
-                option === defaultLevel
-                  ? t("app.modelPicker.reasoningOptionDefault", {
-                      level: reasoningLabel(option, t),
-                    })
-                  : reasoningLabel(option, t)
-              }
-              onPress={() => onSelect(option)}
-              style={({ pressed }) => [
-                styles.reasoningOption,
-                {
-                  backgroundColor: on
-                    ? colors.highlight
-                    : pressed
-                      ? colors.accent
-                      : colors.popover,
-                  transform: [{ scale: pressed ? 0.95 : 1 }],
-                },
-              ]}
-            >
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: on ? "#ffffff" : colors.popoverForeground,
-                  fontFamily: on ? fonts.sansSemiBold : fonts.sansMedium,
-                  fontSize: 13,
-                }}
-              >
-                {reasoningLabel(option, t)}
-              </Text>
-              {option === defaultLevel ? (
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    color: on ? "#ffffffcc" : colors.mutedForeground,
-                    fontFamily: fonts.sansRegular,
-                    fontSize: 10.5,
-                  }}
-                >
-                  {t("app.modelPicker.defaultBadge")}
-                </Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    <ThinkingChips
+      options={options.map((option) => ({
+        id: option,
+        label: reasoningLabel(option, t),
+        isDefault: option === defaultLevel,
+        accessibilityLabel:
+          option === defaultLevel
+            ? t("app.modelPicker.reasoningOptionDefault", {
+                level: reasoningLabel(option, t),
+              })
+            : undefined,
+      }))}
+      selected={selected}
+      modelLabel={modelLabel}
+      onSelect={(id) => onSelect(id as ModelReasoningLevel)}
+    />
   );
 }
 
@@ -517,18 +462,6 @@ export function reasoningLabel(
   return t(REASONING_LABEL_KEYS[level]);
 }
 
-const CAPABILITY_ICONS = {
-  tools: "construct-outline",
-  images: "image-outline",
-  files: "document-outline",
-} as const;
-
-const CAPABILITY_LABEL_KEYS = {
-  tools: "chat.mobile.modelPicker.capabilityTools",
-  images: "chat.mobile.modelPicker.capabilityImages",
-  files: "chat.mobile.modelPicker.capabilityFiles",
-} as const;
-
 function ModelRow({
   model,
   selected,
@@ -540,113 +473,22 @@ function ModelRow({
   isDefault: boolean;
   onPress: () => void;
 }) {
-  const { colors, radii, fonts } = useTheme();
-  const { t } = useTranslation();
-  const context = model.contextWindow ?? model.capabilities?.maxInputTokens;
-  const capabilities = modelCapabilities(model);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={model.label}
-      accessibilityHint={isDefault ? t("app.modelPicker.defaultModelDescription") : undefined}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          borderRadius: radii.xl,
-          backgroundColor: selected
-            ? colors.highlightTint
-            : pressed
-              ? colors.accent
-              : "transparent",
-          transform: [{ scale: pressed ? 0.985 : 1 }],
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.rowIcon,
-          { backgroundColor: selected ? colors.highlight : colors.muted },
-        ]}
-      >
+    <ModelOptionRow
+      label={model.label}
+      icon={(color) => (
         <ModelBrandIcon
           iconId={model.modelIconId ?? model.providerIconId}
-          color={selected ? "#ffffff" : colors.mutedForeground}
+          color={color}
           size={18}
         />
-      </View>
-      <View style={styles.rowText}>
-        <View style={styles.rowTitle}>
-          <Text
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={[
-              styles.label,
-              { color: colors.popoverForeground, fontFamily: fonts.sansSemiBold },
-            ]}
-          >
-            {model.label}
-          </Text>
-          {isDefault ? (
-            <Text
-              style={[
-                styles.defaultBadge,
-                {
-                  color: colors.mutedForeground,
-                  backgroundColor: selected ? colors.popover : colors.muted,
-                  fontFamily: fonts.sansMedium,
-                },
-              ]}
-            >
-              {t("app.modelPicker.defaultBadge")}
-            </Text>
-          ) : null}
-        </View>
-        {context || capabilities.length ? (
-          <View style={styles.meta}>
-            {context ? (
-              <Text
-                style={[
-                  styles.metaText,
-                  { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
-                ]}
-              >
-                {t("chat.mobile.modelPicker.contextSize", { size: compactCount(context) })}
-              </Text>
-            ) : null}
-            {capabilities.map((capability) => (
-              <View
-                key={capability}
-                style={[styles.capability, { borderColor: colors.border }]}
-              >
-                <Ionicons
-                  name={CAPABILITY_ICONS[capability]}
-                  size={11}
-                  color={colors.mutedForeground}
-                />
-                <Text
-                  style={[
-                    styles.capabilityText,
-                    { color: colors.mutedForeground, fontFamily: fonts.sansRegular },
-                  ]}
-                >
-                  {t(CAPABILITY_LABEL_KEYS[capability])}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-      <View
-        style={[
-          styles.check,
-          { backgroundColor: selected ? colors.highlight : "transparent" },
-        ]}
-      >
-        {selected ? <Ionicons name="checkmark" size={15} color="#ffffff" /> : null}
-      </View>
-    </Pressable>
+      )}
+      context={model.contextWindow ?? model.capabilities?.maxInputTokens}
+      capabilities={modelCapabilities(model)}
+      selected={selected}
+      isDefault={isDefault}
+      onPress={onPress}
+    />
   );
 }
 
@@ -747,70 +589,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  reasoning: {
-    borderRadius: 16,
-    padding: 12,
-    gap: 10,
-    marginHorizontal: 4,
-  },
-  reasoningHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reasoningModel: { flex: 1, minWidth: 0, fontSize: 12.5, textAlign: "right" },
-  reasoningOptions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  reasoningOption: {
-    flexGrow: 1,
-    minWidth: 64,
-    minHeight: 44,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   sectionLabel: { fontSize: 13, paddingHorizontal: 8, paddingTop: 8 },
   list: { gap: 2 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 60,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  rowIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowText: { flex: 1, minWidth: 0, gap: 4 },
-  rowTitle: { flexDirection: "row", alignItems: "center", gap: 6 },
-  label: { flexShrink: 1, fontSize: 15 },
-  defaultBadge: {
-    fontSize: 11,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    overflow: "hidden",
-  },
-  meta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
-  metaText: { fontSize: 12.5 },
-  capability: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 6,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  capabilityText: { fontSize: 11.5 },
-  check: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   status: {
     alignItems: "center",
     justifyContent: "center",
